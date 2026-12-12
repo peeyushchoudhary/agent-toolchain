@@ -1,7 +1,7 @@
 # Codex custom agent; the same body as agents/builder.md. Schema checked against codex-cli 0.160.0 on 2026-10-09.
 name = "builder"
 description = "Implements one task of a goal's plan.md inside its write set, in its own worktree, from the packet the chief dispatches it with; never commits. Dispatched by the chief only."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = """

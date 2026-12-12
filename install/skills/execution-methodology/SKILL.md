@@ -14,7 +14,7 @@ An approved `docs/goals/<id>/plan.md`, with its `spec.md` and any `design.md`, i
 approval is the tag `goal/<id>/approved`, the founder's: the chief places it only when told to. `goal.py done` decides done. The founder approves scope and external actions.
 
 **Before a goal**, plan it with the founder by [references/planning.md](references/planning.md).
-Each role's model and effort: [references/roles.md](references/roles.md).
+Use [pinned models and efforts](references/roles.md) without fallback.
 Across projects and for release preparation, load [references/factory.md](references/factory.md).
 
 ## The loop, per task

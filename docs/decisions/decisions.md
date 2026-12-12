@@ -670,3 +670,20 @@ Shared-home installation follows source verification and reconciliation of insta
 Each project verifies adoption independently. Weekly comparison accepts partial adoption and
 unknown timings. Choose one reversible practice and retain evidence when reverting. This source
 goal claims no real installation, deployment, live-provider behavior or measured improvement.
+
+## D43 — Pin the current model in each Factory role
+
+On 2026-12-12 we refreshed the model IDs in D37 and retained the review efforts from D41.
+Use [the role table](../../install/skills/execution-methodology/references/roles.md) for current
+assignments. The Codex builder moves to Sol 6.2 and the reviewer to Astra 6.3. Luna, Opus and
+Haiku remain current in their respective families. The chief selects the session model.
+
+Check [Codex models](https://developers.openai.com/codex/models/) and
+[Claude models](https://platform.claude.com/docs/en/models/overview) against the available
+clients at each refresh. Keep explicit IDs so a change is reviewable and reproducible.
+Update the agent files, dispatch, guide, tests and fixtures together. The source gate checks
+agreement offline. It cannot detect a future release or prove provider access.
+
+Row 8 requires a single complete merge header for a current reviewer. A substring could
+previously match a different CLI or a mention of the intended model. Preserve historical
+reviews. If a pending close relies on a superseded pin, report it before requesting a new review.

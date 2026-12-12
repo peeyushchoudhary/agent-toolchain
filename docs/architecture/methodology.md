@@ -70,9 +70,9 @@ Push, merge, deploy and publish require explicit founder authorization.
   identifiers, never pasted text. The skill's
   [repository.md](../../install/skills/execution-methodology/references/repository.md) carries the
   README, layout and lifecycle rules every repository follows.
-- **Roles** ([roles.md](../../install/skills/execution-methodology/references/roles.md)): the
-  builder on the frontier tier at high effort, in its own worktree; the scout on the cheap tier,
-  read-only; the reviewer, the other vendor's model pinned by exact ID, read-only. Their agent files
+- **Roles** ([roles.md](../../install/skills/execution-methodology/references/roles.md)) use exact
+  model IDs. The builder uses high effort in its own worktree. The scout uses a small model for read-only
+  searches. The other vendor handles read-only review. Agent files
   ship to both harnesses, marked: `agents/*.md` to `~/.claude/agents/`, `agents/*.toml` to
   `$CODEX_HOME/agents/` ([personas.md](personas.md) holds the evidence). The caps are structural:
   one builder per task, at most four at once, one review round per stage, the builder's and the
@@ -141,10 +141,11 @@ Push, merge, deploy and publish require explicit founder authorization.
 - **One review by the other vendor** per stage, read-only and adversarial, with `agents/reviewer.md`,
   run only by `goal.py review --chief <claude|codex> --stage <s>`, which passes the exact model and
   effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
-  Claude chiefs use `gpt-6-astra` at `medium`, Codex chiefs use `claude-opus-5-5` at `high`.
+  Claude chiefs use `gpt-6.3-astra` at `medium`, Codex chiefs use `claude-opus-5-5` at `high`.
   The wrapper passes the reviewer body and restricts CLI tools or sandbox access. Tests check
   model/effort agreement, read-only declarations and twin bodies. DONE checks review ancestry,
-  pinned identity and blocking closures, without authenticating the model provider. Stages are
+  exactly one merge header matching the current CLI, model and effort, and blocking closures.
+  The header records the requested model and cannot authenticate the provider. Stages are
   design whenever `design.md` exists, plan before the approval tag, merge on the milestone diff (with
   the security checklist when `touches` names data, auth or external). One round each, no grant.
   Each closed blocking finding carries `cause: context|logic|spec`, which `goal.py packet` counts;

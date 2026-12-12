@@ -53,7 +53,7 @@ JUNIT_TEST_ANNOTATIONS = ("Test", "ParameterizedTest", "RepeatedTest", "TestFact
 JUNIT_PACKAGES = ("org.junit.jupiter.api.", "org.junit.jupiter.params.", "org.junit.")
 # The other vendor's reviewer, keyed by the chief's harness: (CLI, exact model ID, effort). roles.md
 # states the same; `review` passes these to the CLI, and `done` accepts a review.md only from one.
-REVIEWERS = {"claude": ("codex", "gpt-6-astra", "medium"), "codex": ("claude", "claude-opus-5-5", "high")}
+REVIEWERS = {"claude": ("codex", "gpt-6.3-astra", "medium"), "codex": ("claude", "claude-opus-5-5", "high")}
 REVIEW_STAGES = ("design", "plan", "merge")
 RUNTIME_PIN = "docs/agents/execution/runtime.json"
 MIGRATE_NOTICE = (f"this project still carries the v5.1 runtime pin ({RUNTIME_PIN}); "
@@ -737,6 +737,10 @@ def defines_test(body, name, path) -> bool:
         body = m.group(0) if m else ""
     return bool(re.search(rf"^\s*(async\s+)?def {re.escape(fn)}\(", body, re.M))
 
+def reviewer_identity(chief):
+    cli, model, effort = REVIEWERS[chief]
+    return f"{cli} {model} at {effort}"
+
 def review_findings(ctx):
     path = ctx.runs / "review.md"
     if not path.is_file():
@@ -747,10 +751,11 @@ def review_findings(ctx):
             ["git", "merge-base", "--is-ancestor", m.group(1), "HEAD"], cwd=ctx.root).returncode:
         return ["review.md has no reviewed: <sha> that is HEAD or its ancestor"]
     reviewed = git(ctx.root, "rev-parse", f"{m.group(1)}^{{commit}}")
-    who = re.search(r"^reviewer:(.*)$", text, re.M)
-    if not who or not any(f" {model} at {effort} " in f"{who.group(1)} " for _, model, effort in REVIEWERS.values()):
-        out.append("review.md's reviewer: line names neither " + " nor ".join(
-            f"{model} at {effort}" for _, model, effort in REVIEWERS.values()) + "; run goal.py review")
+    headers = re.findall(r"^[ \t]*reviewer:.*$", text, re.M)
+    pins = [reviewer_identity(chief) for chief in REVIEWERS]
+    who = re.fullmatch(r"reviewer: (.+) \(read-only\), \d{4}-\d\d-\d\d, merge", headers[0]) if len(headers) == 1 else None
+    if not who or who[1] not in pins:
+        out.append("review.md expected exactly one merge reviewer: " + " or ".join(pins) + "; run goal.py review")
     out += ["an open - [ ] BLOCKING finding"] if re.search(r"^\s*- \[ \] BLOCKING\b", text, re.M) else []
     closed = {}  # commit sha -> finding id, for every closure that holds
     lines = text.splitlines()
@@ -1578,7 +1583,7 @@ def review_argv(chief, prompt, root, out):
             "--output-format", "text", prompt]
 
 def cmd_review(ctx, a):
-    _, model, effort = REVIEWERS[a.chief]
+    identity = reviewer_identity(a.chief)
     packet = Path(a.packet) if a.packet else ctx.runs / f"{a.stage}-review-packet.md"
     out = ctx.runs / ("review.md" if a.stage == "merge" else f"{a.stage}-review.md")
     raw, log = ctx.runs / f"{a.stage}-review.raw.md", ctx.runs / f"{a.stage}-review.log"
@@ -1590,7 +1595,7 @@ def cmd_review(ctx, a):
     reviewer = (Path(__file__).resolve().parent.parent / "agents" / "reviewer.md").read_text(encoding="utf-8")
     prompt = reviewer.split("---\n", 2)[2].lstrip("\n") + "\n" + packet.read_text(encoding="utf-8")
     argv = review_argv(a.chief, prompt, ctx.root, raw)
-    print(f"review: {argv[0]} {model} at {effort}, read-only; {argv[0]} output in {log.relative_to(ctx.root)}")
+    print(f"review: {identity}, read-only; {argv[0]} output in {log.relative_to(ctx.root)}")
     raw.unlink(missing_ok=True)
     with open(log, "w") as fh:
         proc = subprocess.run(argv, cwd=ctx.root, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)
@@ -1603,9 +1608,13 @@ def cmd_review(ctx, a):
         print(f"review: {argv[0]} exited {proc.returncode} without a verdict: line; see {log.relative_to(ctx.root)}",
               file=sys.stderr)
         return 1
-    line = f"reviewer: {argv[0]} {model} at {effort} (read-only), {datetime.now().date()}, {a.stage}"
-    text = re.sub(r"^reviewer:.*$", line, text, count=1, flags=re.M) if re.search(r"^reviewer:", text, re.M) \
-        else f"{line}\n{text}"
+    line = f"reviewer: {identity} (read-only), {datetime.now().date()}, {a.stage}"
+    text, count = re.subn(r"^[ \t]*reviewer:.*$", line, text, flags=re.M)
+    if count > 1:
+        print(f"review: multiple reviewer lines; see {log.relative_to(ctx.root)}", file=sys.stderr)
+        return 1
+    if not count:
+        text = f"{line}\n{text}"
     out.write_text(text, encoding="utf-8")
     verdict = re.search(r"^verdict: (\w+)", text, re.M).group(1)
     print(f"review: {verdict} in {out.relative_to(ctx.root)}")

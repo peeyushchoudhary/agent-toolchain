@@ -29,16 +29,23 @@ It also installs the three custom agents, `builder.toml`, `reviewer.toml` and `s
 same body as its `.md` file, the model and effort from `references/roles.md` and a sandbox mode, and
 a marker line: uninstall removes a marked file only while it is unchanged, and a same-named file
 without the marker is never touched. Your own Codex session loads `$CODEX_HOME/agents/` itself, so no
-per-session flag is needed; that a session selects the installed agents is checked live in the
-pilot's first goal. The review call below passes the reviewer prompt itself and does not depend on
-the installed file.
+per-session flag is needed. Check the selected agent and model when dispatching. The review
+call below passes the reviewer prompt itself and does not depend on the installed file.
 
 A builder needs its own worktree. On the Claude side, a subagent with `isolation: worktree` branches
 from the default branch unless `~/.claude/settings.json` sets `"worktree": {"baseRef": "head"}`;
 set it so builders branch from the chief's HEAD (the installer only reminds you; it writes no
-settings file). On the Codex side, `codex exec --worktree` (present in 0.160.0) runs the builder in a
-new managed worktree and is the first choice; otherwise the Codex chief runs `git worktree add` and
-names the path in the packet.
+settings file). On the Codex side, use the named builder in its assigned worktree. For a
+standalone managed worktree pass the builder instructions and packet, model, effort and sandbox
+explicitly. Run from the goal branch with `builder_prompt` set to the installed builder body
+followed by the task packet.
+
+```bash
+codex exec --worktree -m gpt-6.2-sol -c model_reasoning_effort=high -s workspace-write "${builder_prompt:?}"
+```
+
+If the worktree flag is unavailable, use `git worktree add` and keep the same model and effort.
+If a model is unavailable, stop that dispatch and report it.
 
 ## Codex as chief
 
@@ -46,8 +53,7 @@ Your own open Codex session is the chief; nothing launches or restarts it, and n
 going. Ask it to run the goal and it starts from `goal.py resume`, which prints the next task, the
 milestone state and the tail of `.runs/<id>/progress.md`; it stops when `goal.py done` prints DONE.
 Pushes go through the guard's `pre-push` hook, which `git-hooks.sh` installs in each clone
-([github.md](github.md#the-guard)). Each builder runs in its own worktree through
-`codex exec --worktree`, as above, so its staged diff never shares the chief's index.
+([github.md](github.md#the-guard)). Each builder stages changes in its own worktree.
 
 ## Codex as the other vendor's reviewer
 
@@ -58,7 +64,7 @@ packet to:
 
 ```bash
 codex exec -s read-only --ignore-user-config --ignore-rules \
-  -m gpt-6-astra -c model_reasoning_effort=medium --json -C <dir> -o <raw> "<prompt>" < /dev/null
+  -m gpt-6.3-astra -c model_reasoning_effort=medium --json -C <dir> -o <raw> "<prompt>" < /dev/null
 ```
 
 `codex exec` reads no agent file, so without `-m` it falls back to Codex's default model; that is

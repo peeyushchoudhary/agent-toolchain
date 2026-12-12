@@ -173,12 +173,15 @@ class Frontmatter(unittest.TestCase):
         self.assertFalse((SKILL / "agents" / "openai.yaml").exists(), "Codex's allow_implicit_invocation sidecar")
 
     def test_roles_agent_files_and_goal_review_name_the_same_reviewer_models(self):
+        import tomllib
         sys.path.insert(0, str(SKILL / "scripts"))
         import goal
         roles = ROLES.read_text(encoding="utf-8")
         row = next(l for l in roles.splitlines() if l.startswith("| Reviewer"))
-        self.assertEqual(goal.REVIEWERS["codex"][1:], (frontmatter(REVIEWER)["model"].strip(),
-                                                       frontmatter(REVIEWER)["effort"].strip()))
+        codex = tomllib.loads(REVIEWER.with_suffix(".toml").read_text(encoding="utf-8"))
+        self.assertEqual(goal.REVIEWERS["claude"], ("codex", codex["model"], codex["model_reasoning_effort"]))
+        self.assertEqual(goal.REVIEWERS["codex"], ("claude", frontmatter(REVIEWER)["model"].strip(),
+                                                   frontmatter(REVIEWER)["effort"].strip()))
         for chief, (cli, model, effort) in goal.REVIEWERS.items():
             with self.subTest(chief=chief):
                 self.assertIn(f"`{model}`", row)

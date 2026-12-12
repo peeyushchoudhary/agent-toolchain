@@ -13,7 +13,7 @@ The agent files are [builder.md](../../install/skills/execution-methodology/agen
 `## SHOULD`, `## AVOID` and `## REPORT`, one behaviour per line, within a word ceiling that
 `test_rules.py` asserts (400, 350, 200). Each has a Codex twin, `agents/<name>.toml`, whose `developer_instructions` is the same body byte
 for byte (asserted by the install tests). The install tests also check exact model, effort and
-sandbox fields. `test_rules.py` checks the reviewer pins against `goal.py` and
+sandbox fields. Tests compare all three role pairs with the guide and the reviewer pins with `goal.py` and
 [roles.md](../../install/skills/execution-methodology/references/roles.md). The decision is
 [D30](../decisions/decisions.md#d30--methodology-v71-context-roles-and-planning-documents-s-2).
 
@@ -24,17 +24,17 @@ write set and tests.
 
 ## What each file guards against
 
-- **builder** (`claude-opus-5-5`, `effort: high`, `maxTurns: 200`, `permissionMode: dontAsk`,
+- **builder** (Codex `gpt-6.2-sol` at high effort, Claude `claude-opus-5-5`, `effort: high`, `maxTurns: 200`, `permissionMode: dontAsk`,
   `isolation: worktree`): work started in the chief's checkout or on a base without the goal
   branch, out-of-scope edits, quiet narrowing or widening of the task, code
   written to the test's inputs instead of the behaviour, tests edited to pass, success claimed
   without the gate's own output, speculative abstraction and adjacent clean-ups, and work started
   from a summary instead of the files.
-- **reviewer** uses `claude-opus-5-5` at `high` when Codex is chief, or `gpt-6-astra` at
+- **reviewer** uses `claude-opus-5-5` at `high` when Codex is chief, or `gpt-6.3-astra` at
   `medium` when Claude is chief. Claude declares `tools: Read, Grep, Glob`, Codex declares
   `sandbox_mode = "read-only"`. The body guards against trusting the builder's report, style
   noise, findings outside the diff, findings without scenarios, self-filtering and running tests.
-- **scout** (`tools: Read, Grep, Glob`, `claude-haiku-5-5`, `maxTurns: 20`): reconnaissance that drifts into
+- **scout** (Codex `gpt-6-luna`, Claude `tools: Read, Grep, Glob`, `claude-haiku-5-5`, `maxTurns: 20`): reconnaissance that drifts into
   judging, pasting code or proposing work, and paths named without being opened.
 
 ## Adopted lines and their evidence
