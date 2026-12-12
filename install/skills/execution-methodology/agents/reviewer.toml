@@ -1,7 +1,7 @@
 # Codex custom agent; the same body as agents/reviewer.md. Schema checked against codex-cli 0.160.0 on 2026-10-09.
 name = "reviewer"
 description = "Adversarial read-only review of a design, a plan or a milestone diff against the goal's spec.md and plan.md, written in the review.md format; one round, no fixes. Dispatched by the chief only."
-model = "gpt-6-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 developer_instructions = """

@@ -326,8 +326,8 @@ class AgentTest(InstallCase):
 
     def test_codex_agent_toml_parses_with_exactly_the_schema_keys(self):
         import tomllib  # Python 3.11+
-        roles = {"builder": ("gpt-6.1-sol", "high", "workspace-write"),
-                 "reviewer": ("gpt-6-astra", "medium", "read-only"), "scout": ("gpt-6-luna", None, "read-only")}
+        roles = {"builder": ("gpt-6.2-sol", "high", "workspace-write"),
+                 "reviewer": ("gpt-6.3-astra", "medium", "read-only"), "scout": ("gpt-6-luna", None, "read-only")}
         for name, (model, effort, sandbox) in roles.items():
             text = (AGENTS / f"{name}.toml").read_text(encoding="utf-8")
             self.assertEqual(text.splitlines()[0], f"# Codex custom agent; the same body as agents/{name}.md. "
@@ -339,6 +339,20 @@ class AgentTest(InstallCase):
                     **({"model_reasoning_effort": effort} if effort else {})}
             self.assertEqual({k: v for k, v in toml.items() if k != "developer_instructions"}, want, name)
             self.assertIn("developer_instructions", toml)
+
+    def test_all_role_pins_match_the_guide_and_codex_commands(self):
+        import tomllib
+        guide = (AGENTS.parent / "references" / "roles.md").read_text(encoding="utf-8")
+        runbook = (INSTALL.parent / "docs" / "runbooks" / "codex.md").read_text(encoding="utf-8")
+        for name in AGENT_NAMES:
+            row = next(line.split("|") for line in guide.splitlines() if line.startswith("| " + name.capitalize()))
+            claude = dict(l.split(": ", 1) for l in md_parts(name)[0].splitlines() if ": " in l)
+            codex = tomllib.loads((AGENTS / f"{name}.toml").read_text(encoding="utf-8"))
+            for cli, agent, cell in (("claude", claude, row[2]), ("codex", codex, row[3])):
+                with self.subTest(name=name, cli=cli):
+                    self.assertEqual(cell.split("`")[1::2], [agent["model"]])
+            if name in ("builder", "reviewer"):
+                self.assertIn(f"-m {codex['model']} -c model_reasoning_effort={codex['model_reasoning_effort']}", runbook)
 
     def test_claude_agent_frontmatter_pins_exact_model_ids(self):
         roles = {"builder": ("claude-opus-5-5", "high"), "reviewer": ("claude-opus-5-5", "high"),

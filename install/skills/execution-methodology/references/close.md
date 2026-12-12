@@ -4,11 +4,11 @@
 
 `goal.py review --chief <claude|codex> --stage <design|plan|merge>` sends
 [reviewer prompt](../agents/reviewer.md) and `.runs/<id>/<stage>-review-packet.md` to the other
-vendor's CLI with exact model/effort in [roles.md](roles.md), and writes `<stage>-review.md`
-(`review.md` for merge, never over an existing one). `done` refuses a `review.md` naming another reviewer model:
+vendor's CLI using [roles.md](roles.md). It creates `<stage>-review.md` (`review.md` for merge)
+without overwriting. `done` requires one current merge header. Preserve old reviews unchanged.
 
 ```
-reviewer: <cli> <model> at <effort> (read-only), <date>, <stage>
+reviewer: <cli> <model> at <effort> (read-only), <YYYY-MM-DD>, merge
 reviewed: <full sha>
 verdict: PASS | BLOCK
 ## Findings

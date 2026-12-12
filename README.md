@@ -144,7 +144,7 @@ The [installer source](install/) contains everything shipped to both coding envi
 | [`goal.py`](install/skills/execution-methodology/scripts/goal.py) | Read portfolios, find ready tasks and check milestones and releases | [Workflow](docs/runbooks/factory.md) |
 | [`gate.py`](install/skills/execution-methodology/scripts/gate.py) | Run checks, coordinate heavy work and record receipts | [Shared checks](docs/runbooks/factory.md#coordination-under-load) |
 | [`SKILL.md`](install/skills/execution-methodology/SKILL.md) | Guide the chief through an approved goal | [Methodology](docs/architecture/methodology.md#shape) |
-| [`agents/`](install/skills/execution-methodology/agents/) | Define the builder, scout and reviewer for each environment | [Models and roles](install/skills/execution-methodology/references/roles.md) |
+| [`agents/`](install/skills/execution-methodology/agents/) | Pin the model and permissions for each builder, scout and reviewer | [Models and roles](install/skills/execution-methodology/references/roles.md) |
 
 <details>
 <summary>Installation, verification and repository safeguards</summary>
