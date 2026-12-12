@@ -117,6 +117,19 @@ class RepoCase(unittest.TestCase):
 
 
 class PortfolioTest(RepoCase):
+    def test_invalid_touches_marks_root_unavailable(self):
+        for value in ("[unknown]", "[data, unknown]", "{bad: input}", "[[auth]]"):
+            with self.subTest(touches=value):
+                bad = Repo(plan_text(v71=True).replace("[interface]", value), V71_FILES)
+                self.addCleanup(bad.cleanup)
+                self.assertNotEqual(bad.goal("lint").returncode, 0)
+                res = bad.goal("portfolio", str(bad.dir), str(self.repo.dir))
+                self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+                invalid, good = json.loads(res.stdout)
+                self.assertEqual(invalid, {"slot": 1, "state": "unavailable", "goals": []})
+                self.assertEqual(good["goals"][0]["action"], "build")
+                self.assertEqual(bad.goal("launch", "--goal", "F-9", "--milestone", "M1").returncode, 2)
+
     def test_empty_root_does_not_select_cwd(self):
         res = self.repo.goal("portfolio", "", ".")
         self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)

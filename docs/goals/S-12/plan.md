@@ -146,6 +146,8 @@ guard changes, product identifiers or launch calendars.
 
 - 2026-12-12 T2 R4: Reject an empty argument before path normalization while keeping explicit dot valid (default).
 
+- 2026-12-12 T2 R5: Share committed touch validation between launch and portfolio without consulting dirty plans (default).
+
 ## Parked
 
 - Shared reviewer policy, model benchmarking, generalized sandboxing, real

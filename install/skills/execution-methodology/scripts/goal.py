@@ -909,6 +909,12 @@ def launch_gaps(ctx, mid, head, tree):
     gaps += [key for key in strings if not isinstance(record.get(key), str) or not record[key].strip()]
     return list(dict.fromkeys(gaps))
 
+def valid_committed_plan(plan):
+    """Validate the parsed plan without consulting a possibly different working copy."""
+    touches = plan["meta"].get("touches")
+    values = touches if isinstance(touches, list) else [touches]
+    return all(v in TOUCHES for v in values) and not lint(argparse.Namespace(plan=plan))
+
 def cmd_launch(a):
     """Assess an explicit committed candidate. Prepared means documentary completeness only."""
     if (getattr(a, "plan", None) is not None or any(
@@ -933,10 +939,7 @@ def cmd_launch(a):
             raise PlanError("unreadable plan")
         plan = parse_plan(obj[1].decode("utf-8"))
         if (plan["meta"].get("goal") != a.goal or a.milestone not in plan["milestones"]
-                or lint(argparse.Namespace(plan=plan))
-                or not isinstance(plan["meta"].get("touches"), (str, list))
-                or any(t not in TOUCHES for t in (plan["meta"]["touches"] if isinstance(
-                    plan["meta"]["touches"], list) else [plan["meta"]["touches"]]))):
+                or not valid_committed_plan(plan)):
             raise PlanError("malformed plan")
         ctx = argparse.Namespace(root=root, plan_rel=rel, plan=plan, goal=a.goal, runs=root / ".runs" / a.goal,
                                  read_only=True, tag=lambda name: f"refs/tags/goal/{a.goal}/{name}",
@@ -1079,7 +1082,7 @@ def cmd_portfolio(a):
                 if (not isinstance(gid, str) or gid != Path(path).parent.name
                         or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", gid) or not plan["milestones"]
                         or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", m) for m in plan["milestones"])
-                        or lint(argparse.Namespace(plan=plan))):
+                        or not valid_committed_plan(plan)):
                     raise PlanError("malformed plan")
                 mid = next((m for m in plan["milestones"]
                             if not read_git(root, "rev-parse", "-q", "--verify",
