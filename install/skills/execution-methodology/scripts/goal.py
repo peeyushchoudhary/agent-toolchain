@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Goal state computed from docs/goals/<id>/plan.md and git: lint, status, next, resume, packet, done, migration-proofs, cost, own, cleanup, review.
+"""Goal state computed from docs/goals/<id>/plan.md and git: lint, status, next, resume, packet, done, migration-proofs, cost, own, cleanup, review, portfolio.
 
 The plan is --plan, else docs/goals/<--goal>/plan.md, else the one plan whose last milestone is not
 tagged goal/<id>/<Mn>. `cost` sums the harness transcripts' tokens; it records, never enforces.
@@ -915,11 +915,11 @@ def status_lines(ctx):
 def cmd_status(ctx, a):
     return print(f"{ctx.goal}: {ctx.plan['meta'].get('title', '')}\n" + "\n".join(status_lines(ctx))) or 0
 
-def ready_tasks(ctx):
+def ready_tasks(plan, mid):
     """(ready, blocked): the active milestone's open tasks in plan order whose needs naming a task are all
     [x], and a 'T4 needs T2 (parked)' line for each other open one."""
-    plan, ready, blocked = ctx.plan, [], []
-    names = plan["milestones"].get(ctx.active(), {}).get("tasks", [])
+    ready, blocked = [], []
+    names = plan["milestones"].get(mid, {}).get("tasks", [])
     for t in (t for t in plan["tasks"].values() if t["id"] in names and t["state"] == " "):
         waits = [n for n in t["needs"] if n in plan["tasks"] and plan["tasks"][n]["state"] != "x"]
         if waits:
@@ -929,15 +929,77 @@ def ready_tasks(ctx):
             ready.append(t)
     return ready, blocked
 
+def cmd_portfolio(a):
+    """Committed plans and exact local tags for explicit roots; execute no project commands."""
+    read_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    read_env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+    def read_git(root, *args, check=True):
+        proc = git_try(root, *args, env=read_env, text=True, errors="strict")
+        if check and proc.returncode:
+            raise PlanError("unreadable Git state")
+        return proc.stdout.rstrip("\n")
+
+    out = []
+    for slot, supplied in enumerate(a.roots, 1):
+        row = {"slot": slot, "state": "unavailable", "goals": []}
+        try:
+            root = Path(supplied).resolve()
+            if root != Path(read_git(root, "rev-parse", "--show-toplevel")).resolve():
+                raise PlanError("not a checkout root")
+            head = read_git(root, "rev-parse", "--verify", "HEAD^{commit}")
+            if (root / RUNTIME_PIN).exists() or read_git(root, "ls-tree", "--name-only", head, "--", RUNTIME_PIN):
+                raise PlanError(MIGRATE_NOTICE)
+            paths = sorted(p for p in read_git(root, "ls-tree", "-r", "-z", "--name-only", head,
+                                               "--", "docs/goals").split("\0")
+                           if re.fullmatch(r"docs/goals/[^/]+/plan\.md", p))
+            goals = []
+            for path in paths:
+                entry = read_git(root, "ls-tree", "-z", head, "--", path)
+                if entry.split(" ", 1)[0] not in ("100644", "100755"):
+                    raise PlanError("unreadable plan")
+                plan = parse_plan(read_git(root, "show", f"{head}:{path}"))
+                gid = plan["meta"].get("goal")
+                if (not isinstance(gid, str) or gid != Path(path).parent.name
+                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", gid) or not plan["milestones"]
+                        or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", m) for m in plan["milestones"])
+                        or lint(argparse.Namespace(plan=plan))):
+                    raise PlanError("malformed plan")
+                mid = next((m for m in plan["milestones"]
+                            if not read_git(root, "rev-parse", "-q", "--verify",
+                                            f"refs/tags/goal/{gid}/{m}^{{commit}}", check=False)), None)
+                if mid is None:
+                    continue
+                ref = f"refs/tags/goal/{gid}/approved"
+                approved = read_git(root, "rev-parse", "-q", "--verify", ref, check=False)
+                approval = ("absent" if not approved else "divergent" if git_try(
+                    root, "merge-base", "--is-ancestor", approved, head, env=read_env).returncode else "valid")
+                ready, _blocked = ready_tasks(plan, mid)
+                order = list(plan["tasks"])
+                bad_needs = any(n not in order or order.index(n) >= order.index(t["id"])
+                                for t in plan["tasks"].values() for n in t["needs"])
+                open_tasks = any(plan["tasks"][t]["state"] == " " for t in plan["milestones"][mid]["tasks"])
+                action = ("resolve" if approval == "divergent" or bad_needs or open_tasks and not ready else
+                          "approve" if approval == "absent" else "build" if ready else "close")
+                goals.append({"goal": gid, "milestone": mid, "approval": approval, "action": action,
+                              "ready": [t["id"] for t in ready] if action == "build" else [],
+                              "parked": [t["id"] for t in plan["tasks"].values() if t["state"] == "!"]})
+            row.update(state="ok" if goals else "idle", goals=goals)
+        except (PlanError, RuntimeError, OSError, ValueError, AttributeError, TypeError, KeyError):
+            pass  # a failed root has no diagnostic carrying private paths or task prose
+        out.append(row)
+    print(json.dumps(out))
+    return int(any(r["state"] == "unavailable" for r in out))
+
 def cmd_next(ctx, a):
-    ready, blocked = ready_tasks(ctx)
+    ready, blocked = ready_tasks(ctx.plan, ctx.active())
     print("\n".join([f"{t['id']} — {t['title']}" + (f" · gate: {g}" if (g := task_gate(ctx, t)) else "") for t in ready]
                     or [f"no ready task: {b}" for b in blocked] or ["no open task in the active milestone"]))
     return 0 if ready else 1
 
 def cmd_resume(ctx, a):
     outcome = " ".join(l.strip() for l in ctx.plan["sections"].get("Outcome", []) if l.strip())
-    (ready, blocked), first = ready_tasks(ctx), re.split(r"(?<=[.!?])\s", outcome, maxsplit=1)[0]
+    (ready, blocked), first = ready_tasks(ctx.plan, ctx.active()), re.split(r"(?<=[.!?])\s", outcome, maxsplit=1)[0]
     step = (f"{ready[0]['id']} — {ready[0]['title']}" if ready else
             "no ready task; " + "; ".join(blocked) if blocked else "close the milestone")
     head = (f"Continue goal {ctx.goal}: {ctx.plan['meta'].get('title', '')}. Read {ctx.plan_rel} and the "
@@ -1435,7 +1497,11 @@ def main(argv=None):
             p.add_argument("--packet", help="default .runs/<id>/<stage>-review-packet.md")
         if name == "cost":
             p.add_argument("--since", help="git ref whose commit time starts the sum (default goal/<id>/approved)")
+    p = sub.add_parser("portfolio")
+    p.add_argument("roots", nargs="+", metavar="ROOT", help="explicit trusted checkout roots")
     a = ap.parse_args(argv)
+    if a.action == "portfolio":
+        return cmd_portfolio(a)
     try:
         ctx = find_ctx(getattr(a, "plan", None), getattr(a, "goal", None))
         return globals()["cmd_" + a.action.replace("-", "_")](ctx, a)

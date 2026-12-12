@@ -32,7 +32,7 @@ Exercise successful release, failed child, busy baseline/check/receipt, ordinary
 runs during contention, invalid paths and unchanged evidence. Preserve default
 commands, failure propagation, retries and old CLI output. No daemon or local settings.
 
-### [ ] T2 — Show committed work in several checkouts
+### [x] T2 — Show committed work in several checkouts
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py
@@ -122,6 +122,10 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T1: Wrap gate dispatch in one descriptor lifetime so recovery and module evidence share admission. (default).
 - 2026-12-12 T1: Reject paths inside a checkout to keep lock state out of the work and evidence. (default).
 - 2026-12-12 T1: Use a temporary local queue while older worktrees lack the lock. Record wait separately from runtime (default).
+
+- 2026-12-12 T2: Share ready_tasks(plan, mid) with next and resume. Sort goals by committed path inside each slot (default).
+- 2026-12-12 T2: Require simple identifiers matching goal directories so invalid input cannot expose paths or prose (default).
+- 2026-12-12 T2: Filter inherited Git overrides and disable transports and lazy fetching for local portfolio reads (default).
 
 ## Parked
 
