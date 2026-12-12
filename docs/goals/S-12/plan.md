@@ -68,9 +68,9 @@ against the exact disposable candidate. Check both harness homes and retain all
 existing assertions, migration proofs, labelled review fixtures and rollback checks.
 No authenticated provider, production credentials, network or real deployments.
 
-### [x] T5 — Refactor the product and publish the local workflow in source
-writes: README.md, AGENTS.md, docs/README.md, docs/product/prd.md, docs/product/features/portfolio.md, docs/product/features/release-preparation.md, docs/architecture/methodology.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/tests/test_rules.py
-reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, docs/goals/S-12/design.md#rollout-and-weekly-improvement, docs/product/prd.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, docs/architecture/personas.md#what-each-file-guards-against, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py, install/skills/execution-methodology/scripts/docs.py
+### [ ] T5 — Refactor the product and publish the local workflow in source
+writes: README.md, AGENTS.md, docs/README.md, docs/product/prd.md, docs/product/features/portfolio.md, docs/product/features/release-preparation.md, docs/architecture/methodology.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/personas.md, docs/architecture/repository-standard.md
+reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, docs/goals/S-12/design.md#rollout-and-weekly-improvement, docs/product/prd.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, docs/architecture/personas.md#what-each-file-guards-against, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py, install/skills/execution-methodology/scripts/docs.py, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/gate.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 gate: python3 -m unittest discover -s install/skills/execution-methodology/tests -t install/skills/execution-methodology/tests -p 'test_rules.py' && python3 -m unittest discover -s install/tests -t install/tests && cd install && ./install.sh --dry-run && ./verify.sh --no-suites
 needs: T4
@@ -151,6 +151,12 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T3 R2: Read the goal tag namespace directly for the two factory commands so branch fallback cannot grant approval or hide milestones (default).
 
 - 2026-12-12 T3 R3: Only launch compares files without configured clean and process drivers. Ordinary done retains Git conversions (default).
+
+- 2026-12-12 follow-up: the founder retains manual installation and migration in
+  product projects. Keep the work here local to source and disposable verification.
+- 2026-12-12 T5: reopen the documentation pass and include the personas and
+  repository standard pages. Recheck the four freshness warnings after the review
+  fixes without changing protected files or the freshness rules (default).
 
 ## Parked
 
