@@ -68,7 +68,7 @@ against the exact disposable candidate. Check both harness homes and retain all
 existing assertions, migration proofs, labelled review fixtures and rollback checks.
 No authenticated provider, production credentials, network or real deployments.
 
-### [ ] T5 — Refactor the product and publish the local workflow in source
+### [x] T5 — Refactor the product and publish the local workflow in source
 writes: README.md, AGENTS.md, docs/README.md, docs/product/prd.md, docs/product/features/portfolio.md, docs/product/features/release-preparation.md, docs/architecture/methodology.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/tests/test_rules.py
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, docs/goals/S-12/design.md#rollout-and-weekly-improvement, docs/product/prd.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, docs/architecture/personas.md#what-each-file-guards-against, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py, install/skills/execution-methodology/scripts/docs.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
@@ -134,6 +134,11 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T4: Reuse the completed fixture and a local clone for distinct portfolio and admission states (default).
 - 2026-12-12 T4: Synchronize the two processes with markers and a private lock separate from the outer gate (default).
 - 2026-12-12 T4: Record the standalone shell rehearsal with --count none, as in S-8. Check its exit and explicit PASS line (default).
+
+- 2026-12-12 T5: Keep the existing workflow version and installed identifier, with factory guidance loaded on demand (default).
+- 2026-12-12 T5: Use a hypothetical weekly comparison to distinguish unknown waits from measured runtime and show a reversible decision (default).
+- 2026-12-12 T5: Verify shared source once and use installed-only parity after authorized installation, then verify the selected installed path per checkout (default).
+- 2026-12-12 T5: Consolidate decision links to keep the always-loaded files within their existing word limit (default).
 
 ## Parked
 

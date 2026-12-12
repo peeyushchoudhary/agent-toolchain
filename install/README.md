@@ -1,4 +1,4 @@
-# Installing
+# Installing Agentic Factory
 
 Needs Python 3.10+ (the installer refuses older) and git. Claude Code, Codex or both; the Codex
 side is skipped, and says so, when `$CODEX_HOME` (default `~/.codex`) does not exist.
@@ -11,6 +11,13 @@ cd install
 ./install.sh --retire-v5   # install, then delete the named v5.1 and v6 leftovers
 ./verify.sh                # the repository gate
 ```
+
+Installation changes shared harness homes for every project using them. The skill ID stays
+`execution-methodology`. From a fresh clone, run `./install.sh --dry-run` and `./verify.sh`
+from this directory before any authorized home update. Reconcile reported installed edits first.
+After installation, `./verify.sh --installed-only` checks parity against the verified source. Each selected project still
+needs its own adoption checks and gates. Follow the [factory runbook](../docs/runbooks/factory.md)
+for partial adoption, weekly comparison and rollback. Installation grants no external authority.
 
 ## What installs where
 

@@ -6,6 +6,7 @@ No prose is pinned here; the always-loaded ceiling is install/tests/test_size.py
 """
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -26,12 +27,13 @@ CLOSE = SKILL / "references" / "close.md"
 MODULES = SKILL / "references" / "modules.md"
 MIGRATIONS = SKILL / "references" / "test-migrations.md"
 REPOSITORY = SKILL / "references" / "repository.md"
+FACTORY = SKILL / "references" / "factory.md"
 BUILDER_TOML = SKILL / "agents" / "builder.toml"
 ALWAYS_LOADED = (REPO / "install" / "global.md", REPO / "AGENTS.md", ENTRY)
-SKILL_FILES = (ENTRY, BUILDER, REVIEWER, SCOUT, DESIGN, PLANNING, ROLES, SECURITY, CLOSE, MODULES, REPOSITORY, MIGRATIONS)
+SKILL_FILES = (ENTRY, BUILDER, REVIEWER, SCOUT, DESIGN, PLANNING, ROLES, SECURITY, CLOSE, MODULES, REPOSITORY, MIGRATIONS, FACTORY)
 
 # Word ceilings of the on-demand references (D30); words are whitespace-separated tokens.
-REFERENCE_WORDS = {PLANNING: 400, ROLES: 150, SECURITY: 150, CLOSE: 400, MODULES: 200, REPOSITORY: 900, MIGRATIONS: 400}
+REFERENCE_WORDS = {PLANNING: 400, ROLES: 150, SECURITY: 150, CLOSE: 400, MODULES: 200, REPOSITORY: 900, MIGRATIONS: 400, FACTORY: 400}
 PLANNING_RULES_WORDS = 200
 # Word ceilings of the agent files' bodies, the text after the closing frontmatter line (D30).
 AGENT_BODY_WORDS = {BUILDER: 400, REVIEWER: 350, SCOUT: 200}
@@ -103,6 +105,37 @@ class FilesAndNames(unittest.TestCase):
             for name in ("run.sh", "Stop hook", "stop-hook"):
                 with self.subTest(file=path.name, named=name):
                     self.assertNotIn(name, text)
+
+    def test_factory_instructions_preserve_authority(self):
+        self.assertIn(FACTORY.resolve(), {resolved for _label, resolved in named_paths(ENTRY)})
+        self.assertIn("docs/goals/<id>/plan.md", frontmatter(ENTRY)["description"])
+        text = flat(FACTORY)
+        for words in ("portfolio", "--heavy-lock", "gate: DEFERRED", "exit 3", "launch",
+                      "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE"):
+            with self.subTest(required=words):
+                self.assertIn(words, text)
+        runbook = REPO / "docs" / "runbooks" / "factory.md"
+        self.assertTrue(runbook.is_file())
+        text = runbook.read_text(encoding="utf-8")
+        for heading in ("Shared installation", "Per-project adoption", "Prioritization and worktrees",
+                        "Coordination under load", "First launch and updates", "Smoke checks and observation",
+                        "Containment and recovery", "Weekly improvement"):
+            with self.subTest(section=heading):
+                self.assertIn(f"## {heading}", text.splitlines())
+        record = json.loads(re.search(r"```json\n(.*?)\n```", text, re.S).group(1))
+        self.assertEqual(set(record), {"version", "goal", "milestone", "head", "tree", "mode", "risk",
+                                       "target", "journey", "smoke", "observe", "stop", "contain", "recover"})
+        self.assertEqual(record["version"], 1)
+        self.assertEqual(record["mode"], "first")
+        for words in ("shared", "per checkout", "unknown", "duration_s", "partial adoption",
+                      "keep", "adjust", "revert", "authorized", "false", "founder", "hypothetical",
+                      "--guard", "Exit 1", "Exit 2", "Exit 3", "surviving children"):
+            with self.subTest(required=words):
+                self.assertIn(words, " ".join(text.split()))
+        for path in (ENTRY, CLOSE, PLANNING, REPO / "README.md", REPO / "AGENTS.md",
+                     REPO / "docs" / "architecture" / "methodology.md", REPO / "docs" / "runbooks" / "codex.md"):
+            with self.subTest(authority=path.name):
+                self.assertIn("explicit founder authorization", flat(path))
 
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]

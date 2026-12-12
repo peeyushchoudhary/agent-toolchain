@@ -1,6 +1,6 @@
 ---
 name: execution-methodology
-description: Drive an approved goal (docs/goals/<id>/plan.md) to merged milestones; goal.py done decides done.
+description: Run Agentic Factory open milestones in docs/goals/<id>/plan.md. goal.py done checks development completion. External actions require founder authorization.
 ---
 
 # Execution methodology
@@ -11,11 +11,11 @@ this skill's directory; its `scripts/` print usage with `--help`.
 ## What this is
 
 An approved `docs/goals/<id>/plan.md`, with its `spec.md` and any `design.md`, is the whole goal;
-approval is the tag `goal/<id>/approved`, the founder's: the chief places it only when told to. `goal.py done` decides done. The founder is touched at
-approval and at merge, never in between.
+approval is the tag `goal/<id>/approved`, the founder's: the chief places it only when told to. `goal.py done` decides done. The founder approves scope and external actions.
 
 **Before a goal**, plan it with the founder by [references/planning.md](references/planning.md).
 Each role's model and effort: [references/roles.md](references/roles.md).
+Across projects and for release preparation, load [references/factory.md](references/factory.md).
 
 ## The loop, per task
 
@@ -99,8 +99,7 @@ non-blocking findings.
 **Park (`[!]` and a Parked line), continue other work:** any change to Outcome or frontmatter; a new
 external dependency, service, account or cost; any `protected` path; schema changes that drop,
 rename or re-type data; auth or permission model; user-visible copy or pricing; deleting or
-exporting user data; secrets; merge, deploy, publish, visibility, any push but the milestone
-close's; a blocking finding you cannot fix inside the write sets. Parked work waits for the next
+exporting user data; secrets; merge, deploy, publish, visibility, any push; a blocking finding you cannot fix inside the write sets. Parked work waits for the next
 touchpoint; never request a grant.
 
 ## Review
@@ -122,8 +121,7 @@ One round, no grant. Closing findings and the milestone close: [references/close
 The founder's own open session is the chief; no launcher starts it and no loop restarts it. This
 skill loads in that root session on its own when a plan has an open milestone (D31), never inside
 a subagent (D31 says why). On the founder's word, run
-`goal.py resume`, read `plan.md`, and run the loop. Pushes pass the pre-push guard and the
-harness's own permission prompts.
+`goal.py resume`, read `plan.md`, and run the loop. Pushes require explicit founder authorization and pass the pre-push guard and harness prompts.
 
 ## Before anything
 

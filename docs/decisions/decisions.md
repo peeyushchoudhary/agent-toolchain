@@ -1,8 +1,8 @@
 ---
-summary: Every decision id in one table with its date, statement and status (standing, superseded, removed or archived), then the full text of those that keep it. A non-standing section is rationale only. D29 sets methodology v7 (one look per artifact, a mechanical gate, two touchpoints); D30 adds v7.1's planning documents, generated pointers and declared roles; D31 makes the skill model-invocable, with the chief in the root session; D32 sizes each task's gate at planning; D33 adds the test-module map; D34 removes merged worktrees; D35 ends the pilot; D36 ships the README and repository rules and adds `docs.py links`; D37 pins model IDs; D38 grows the map; D39 leases a moved approval tag's push; D40 reruns failures; D41: Astra at medium.
+summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its optional portfolio, heavy-gate admission and release preparation, with manual external authority.
 read-when: Making or citing a decision, or asking why the methodology is the way it is
 covers: []
-last-verified: 2026-10-09
+last-verified: 2026-12-12
 ---
 
 # Decisions
@@ -54,6 +54,7 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | [D39](#d39--a-re-approval-pushes-the-moved-approval-tag-with-a-lease) | 2026-10-16 | A re-approval pushes the moved approval tag with a lease | standing; closes S-9's parked merge-review R1 |
 | [D40](#d40--a-full-gate-that-failed-only-on-named-tests-is-completed-by-rerunning-those-tests) | 2026-10-19 | A full gate that failed only on named tests is completed by rerunning those tests | standing; reverses the per-test rerun D33 rejected |
 | [D41](#d41--the-gpt-6-astra-reviewer-runs-at-medium-effort) | 2026-11-01 | The gpt-6-astra reviewer runs at medium effort | standing; amends D37's reviewer effort |
+| [D42](#d42--agentic-factory-keeps-local-development-and-release-authority-separate) | 2026-12-12 | Agentic Factory adds local coordination and release preparation | standing |
 
 ---
 
@@ -649,3 +650,23 @@ the same. A Codex chief's reviewer, `claude-opus-5-5`, stays at `high`.
 favour of one setting everywhere.
 
 **Why:** the founder asked on 2026-11-01 for the cross-vendor review to run gpt-6-astra at medium.
+
+## D42 — Agentic Factory keeps local development and release authority separate
+
+Agentic Factory names the product. Keep `execution-methodology` as the installed skill ID and
+retain its paths, model pins, guard, instruction ceilings, reviews and receipts.
+
+Explicit checkout roots produce a read-only portfolio of committed work. Chiefs prioritize
+release blockers and returned changes, using existing worktrees. Participating expensive gates
+share one trusted private lock outside repositories. Busy admission defers without evidence changes.
+
+Launch preparation checks the exact candidate, DONE rows, parked work and local documentation.
+A first launch needs containment and safe-state recovery without an earlier release. Elevated
+risk or data, auth and external changes require isolated rehearsal evidence. Prepared means local
+documentary completeness and always reports `authorized` false. Push, merge, deploy and publish
+require explicit founder authorization.
+
+Shared-home installation follows source verification and reconciliation of installed edits.
+Each project verifies adoption independently. Weekly comparison accepts partial adoption and
+unknown timings. Choose one reversible practice and retain evidence when reverting. This source
+goal claims no real installation, deployment, live-provider behavior or measured improvement.
