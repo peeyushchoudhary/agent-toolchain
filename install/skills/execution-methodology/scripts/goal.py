@@ -81,6 +81,8 @@ def flow(text: str):
                     raise ValueError(f"unterminated {ch} in: {text}")
                 if text[i:i + 1] == close:
                     return out, i + 1
+                if text[i] in "]}":
+                    raise ValueError(f"expected {close} in: {text}")
                 if close == "]":
                     item, i = value(i)
                     out.append(item)

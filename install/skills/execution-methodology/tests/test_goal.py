@@ -117,6 +117,19 @@ class RepoCase(unittest.TestCase):
 
 
 class PortfolioTest(RepoCase):
+    def test_mismatched_bracket_preserves_other_roots(self):
+        bad = Repo(plan_text().replace("[none]", "[none}"))
+        self.addCleanup(bad.cleanup)
+        res = subprocess.run([sys.executable, str(GOAL), "portfolio", str(bad.dir), str(self.repo.dir)],
+                             env=env(), capture_output=True, text=True, timeout=5)
+        self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+        unavailable, healthy = json.loads(res.stdout)
+        self.assertEqual(unavailable, {"slot": 1, "state": "unavailable", "goals": []})
+        self.assertEqual(healthy["goals"][0]["ready"], ["T1", "T2"])
+        for malformed in ("[}", "[none}", "{a: [1}}", "{a: 1]"):
+            with self.assertRaises(ValueError, msg=malformed):
+                goal.flow(malformed)
+
     def test_portfolio_keeps_roots_independent(self):
         other = Repo()
         self.addCleanup(other.cleanup)

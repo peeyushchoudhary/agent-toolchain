@@ -142,6 +142,8 @@ guard changes, product identifiers or launch calendars.
 
 - 2026-12-12 T1 R6: Check the parent for a Git directory so a persistent lock cannot occupy an index lock path (default).
 
+- 2026-12-12 T2 R1: Stop at an unmatched closing delimiter before parsing another value (default).
+
 ## Parked
 
 - Shared reviewer policy, model benchmarking, generalized sandboxing, real
