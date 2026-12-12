@@ -2,16 +2,17 @@
 
 1. Interview the founder for users, problem and criteria.
 2. Write `docs/goals/<id>/spec.md`.
-3. Send a scout ([roles.md](roles.md)) for the files, patterns and tests involved.
+3. Send a scout for files, patterns and tests ([roles.md](roles.md)).
 4. Write `design.md` when `touches:` names anything but `none` ([design.md](design.md)).
-5. Write `plan.md` in the skill's format: one-session tasks with `writes`, `reads`,
-   `tests-may-change`, the test each adds, `needs:` and a `gate:` under 600 s alone covering the
+5. Write `plan.md`: one-session tasks with `writes`, `reads`,
+   `tests-may-change`, its named test, `needs:` and a `gate:` under 600 s alone covering the
    module's build, the named test and the tests the writes reach. Lacking `docs/goals/modules.json`,
    draft it by [modules.md](modules.md), committed with the plan; prefer its derived gates to `gate:`
-   lines. Time the plan's `gate` once; `goal.py lint` passes.
+   lines. Time its `gate` once; `goal.py lint` passes.
 6. Ask at most five `- Q:` lines under Parked; answers become Decisions lines.
 7. The other vendor reviews design, then plan; resolve findings there.
-8. The founder tags `goal/<id>/approved`, or tells the chief; never the chief alone.
+8. Push, merge, deploy and publish require explicit founder authorization.
+9. The founder tags `goal/<id>/approved`, or tells the chief; never the chief alone.
 
 ## Chief's planning rules
 

@@ -1,29 +1,30 @@
-# SWE Agent
+# Agentic Factory
 
 ## Overview
 
-SWE Agent runs coding-agent work in Claude Code and Codex as approved goals that a script declares done.
-Agent work tends to drift: long review loops, done decided by a model's judgement, and private facts
-leaking into commits. Here a goal is planned in a few bounded documents, approved once by the
-founder, built task by task in isolated worktrees, checked by a mechanical gate and merged by
-milestone. A guard keeps home paths, private names, emails and secrets out of every commit. There
-is no runtime, hosted service or CI.
+Agentic Factory coordinates local development across projects and prepares first releases.
+A founder and repository chiefs use approved goals, lightweight task worktrees and local checks.
+A read-only portfolio helps select work, participating heavy checks share one slot, and release
+preparation exposes evidence gaps for an exact candidate. The founder authorizes external actions.
+There is no hosted service or CI.
 
 ## Current state
 
-In use. `install/` ships one skill, `execution-methodology`, with its scripts, references and agent
-files; a global instruction file for both harnesses; the guard and its hook installer; and the
-installer and repository gate. Source now supports approval-frozen immutable-test migrations,
-exact-tree successor/preservation proofs and inherited pytest-control isolation. The standard
-full gate, installed rehearsal, other-vendor review and DONE remain required; source checks do
-not establish installed parity, a release or live-provider behavior. Work in flight is under
-[docs/goals/](docs/goals/); why things are as they are is in [decisions.md](docs/decisions/decisions.md).
+In use for goal execution. Source also ships portfolio selection, optional heavy-gate admission
+and first-release/update preparation. The installed skill remains `execution-methodology` for
+Claude Code and Codex. Existing guards, model pins, reviews, full/E2E checks and migration proofs
+remain required. Source verification and disposable installed rehearsal establish their exercised
+scope. Local rollout and live-provider checks require separate evidence and authorization.
+Work in flight is under [docs/goals/](docs/goals/). The [factory runbook](docs/runbooks/factory.md)
+covers shared-home adoption, per-project verification and weekly improvement.
 
 ## Product requirements
 
 | Page | What it holds |
 |---|---|
 | [prd.md](docs/product/prd.md) | Users, jobs, principles, surface and non-goals |
+| [Portfolio](docs/product/features/portfolio.md) | Committed work selection and cooperative heavy checks |
+| [Release preparation](docs/product/features/release-preparation.md) | Candidate evidence and limits of prepared |
 | [measurements.md](docs/product/measurements.md) | The numbers behind the methodology's choices |
 
 ## Architecture
@@ -35,12 +36,19 @@ flowchart LR
     builders --> receipts["gate.py receipts"]
     receipts --> review["Other vendor's review"]
     review --> done["goal.py done"]
-    done --> merge["PR merge"]
+    done --> authority["Founder authorization"]
+    done --> launch["Local launch preparation"]
+    launch --> authority
+    authority --> merge["PR merge or release action"]
 ```
 
 Once the founder tags a goal approved, the chief session hands each task to a builder in its own
-worktree, records gate receipts, has the other vendor review the milestone diff, and opens the PR
-once `goal.py done` passes. Design, reasons and accepted risks are in
+worktree, records gate receipts, has the other vendor review the milestone diff, and prepares the PR
+once `goal.py done` passes. Push, merge, deploy and publish require explicit founder authorization.
+Launch reads committed state and local evidence without running tests or changing project state.
+Its cleanliness check disables Git clean/process drivers, while ordinary DONE retains Git
+conversions, so their cleanliness results can differ. Prepared reports documentary completeness
+and always returns `authorized` false. Design, reasons and accepted risks are in
 [methodology.md](docs/architecture/methodology.md).
 
 ## Components
@@ -51,8 +59,8 @@ once `goal.py done` passes. Design, reasons and accepted risks are in
 | `verify.sh` | The repository gate; its last line is the verdict | `install/verify.sh` | [install/README.md](install/README.md#the-gate) |
 | `global.md` | The global instruction file both harnesses load | `install/global.md` | [methodology.md](docs/architecture/methodology.md) |
 | The skill | The rules for running a goal, with references loaded on demand | `install/skills/execution-methodology/SKILL.md`, `references/` | [methodology.md](docs/architecture/methodology.md#shape) |
-| `goal.py` | Plan lint, status, next, resume, review, packet, cost, own, cleanup, read-only `migration-proofs` JSON and the done check | `scripts/goal.py` | [methodology.md](docs/architecture/methodology.md#shape) |
-| `gate.py` | Runs a gate and records its receipt against the tree | `scripts/gate.py` | [methodology.md](docs/architecture/methodology.md#shape) |
+| `goal.py` | Goal execution, read-only portfolio, launch preparation and migration proof descriptors | `scripts/goal.py` | [methodology.md](docs/architecture/methodology.md#shape) |
+| `gate.py` | Runs gates with optional `--heavy-lock` admission and tree-bound receipts | `scripts/gate.py` | [methodology.md](docs/architecture/methodology.md#shape) |
 | `modmap.py` | Loads the test-module map and picks the modules a task's writes reach | `scripts/modmap.py` | [modules.md](install/skills/execution-methodology/references/modules.md) |
 | `migrations.py` | Validates exact immutable-test substitutions and generates proof descriptors | `scripts/migrations.py` | [test-migrations.md](install/skills/execution-methodology/references/test-migrations.md) |
 | `docs.py` | Page lint, index, pointers, `reads:` ranges, links and the stale warning | `scripts/docs.py` | [repository.md](install/skills/execution-methodology/references/repository.md) |
@@ -63,37 +71,40 @@ Paths under `scripts/` and `agents/` are inside `install/skills/execution-method
 
 ## Run locally
 
-From a fresh clone, with Python 3.10+ and git:
+From a fresh clone, with Python 3.10+ and Git, verify source without changing harness homes.
 
 ```bash
-cd install
-./install.sh --dry-run     # print every action, write nothing
-./install.sh               # install or update both homes
-./verify.sh                # the repository gate; its last line is the verdict
+(cd install && ./install.sh --dry-run && ./verify.sh)
+python3 install/skills/execution-methodology/scripts/goal.py portfolio "$PWD"
 ```
 
-Then, in each product clone, install the guard hooks:
+Append other trusted checkout roots as separate arguments. Portfolio verifies each is a checkout
+root with a readable HEAD and valid committed plans, and rejects legacy checkouts independently.
+It resolves only local `refs/tags/goal/<id>/*` through `git for-each-ref`, so lookalike branches
+cannot grant approval or hide milestones. Approval must be an ancestor of HEAD. It runs no
+project commands or network requests. Unavailable inputs remain visible and exit 1.
+
+After authorized local rollout and reconciliation of installed edits, install once per harness home.
 
 ```bash
-~/.claude/skills/execution-methodology/scripts/git-hooks.sh [REPO]
+(cd install && ./install.sh && ./verify.sh --installed-only)
 ```
 
-For a goal's canonical migration proof commands (read-only JSON, executes no gate):
-
-```bash
-python3 install/skills/execution-methodology/scripts/goal.py migration-proofs --goal <id>
-```
-
-More options, rollback and what installs where: [install/README.md](install/README.md).
+Shared-home changes affect all projects using them. Adoption is a separate operation with
+installed parity, refreshed sessions and guard and workflow checks per checkout. Blocked projects
+continue their existing workflow. Follow the [factory runbook](docs/runbooks/factory.md) for
+these checks and first-launch JSON. Heavy checks share one stable absolute lock file in a
+trusted private directory outside checkouts and Git metadata. The runbook works from source
+before installation. Installation options and rollback are in [install/README.md](install/README.md).
 
 ## Working in this repository
 
 Agents start at [AGENTS.md](AGENTS.md). The gate is `cd install && ./install.sh --dry-run &&
 ./verify.sh`, and its last line, `verify: PASS`, is the verdict.
 
-Work lands as goals under [docs/goals/](docs/goals/), each milestone merged by PR. Once the merge
-review passes and `goal.py done` prints DONE, the chief pushes the branch and opens the PR; once the
-founder says to merge, the chief merges it.
+Work lands as goals under [docs/goals/](docs/goals/), each milestone merged by PR. After the merge
+review and `goal.py done` pass, explicit founder authorization permits the branch push and PR.
+Merge and release actions each require founder authority.
 
 [MIT license](LICENSE)
 

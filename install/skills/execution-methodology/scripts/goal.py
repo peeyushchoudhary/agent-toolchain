@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Goal state computed from docs/goals/<id>/plan.md and git: lint, status, next, resume, packet, done, migration-proofs, cost, own, cleanup, review.
+"""Goal state computed from docs/goals/<id>/plan.md and git: lint, status, next, resume, packet, done, migration-proofs, cost, own, cleanup, review, portfolio, launch.
 
 The plan is --plan, else docs/goals/<--goal>/plan.md, else the one plan whose last milestone is not
 tagged goal/<id>/<Mn>. `cost` sums the harness transcripts' tokens; it records, never enforces.
@@ -16,6 +16,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,8 @@ def flow(text: str):
                     raise ValueError(f"unterminated {ch} in: {text}")
                 if text[i:i + 1] == close:
                     return out, i + 1
+                if text[i] in "]}":
+                    raise ValueError(f"expected {close} in: {text}")
                 if close == "]":
                     item, i = value(i)
                     out.append(item)
@@ -375,7 +378,7 @@ def migration_lines(ctx, tree):
     return out + ["Migration proof gaps:", *(migration_gaps(ctx, tree) or ["none"])]
 
 def rev_ok(root, rev):
-    return bool(git(root, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}", check=False))
+    return bool(rev and git(root, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}", check=False))
 
 def changes(root, parent, commit):
     """[(status, path)] for one commit (a root commit diffs against the empty tree)."""
@@ -581,7 +584,9 @@ def commit_findings(ctx, base):
             if TEST_RE.search(path) and status in "MDT" and not matches(path, task["tests-may-change"]):
                 rows[5].append(f"{short} {'deletes' if status == 'D' else 'modifies'} test {path}")
             if TEST_RE.search(path) and status != "D":
-                diff = git(ctx.root, "diff", "-U0", parent or "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+                diff = git(ctx.root, "diff", "-U0",
+                           *(["--no-ext-diff", "--no-textconv"] if getattr(ctx, "read_only", False) else []),
+                           parent or "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
                            c, "--", path)
                 bare = SKIP_IMPORT_RE.search(file_at(ctx.root, c, path) or "")
                 if any(l.startswith("+") and (SKIP_RE.search(l) or bare and BARE_SKIP_RE.search(l))
@@ -818,7 +823,14 @@ def done_rows(ctx, mid):
         state = plan["tasks"].get(tid, {}).get("state")
         if state != "x" and not (state == "!" and re.search(rf"\b{tid}\b", parked)):
             rows[1].append(f"{tid} is {'parked without a Parked line' if state == '!' else 'not [x]'}")
-    dirty = [l for l in git(ctx.root, "status", "--porcelain", "--untracked-files=all").splitlines()
+    status_args = []
+    if getattr(ctx, "read_only", False):
+        # Compare without executing repository filters; ordinary done keeps Git's conversions.
+        for key in git(ctx.root, "config", "--null", "--name-only", "--get-regexp",
+                       r"^filter\..*\.(clean|process)$", check=False).split("\0"):
+            if key:
+                status_args += ["-c", f"{key}=", "-c", f"{key.rsplit('.', 1)[0]}.required=false"]
+    dirty = [l for l in git(ctx.root, *status_args, "status", "--porcelain", "--untracked-files=all").splitlines()
              if not l[3:].startswith(".runs/")]
     rows[2] += [f"{len(dirty)} uncommitted path(s), first {dirty[0][3:]}"] if dirty else []
     if not rev_ok(ctx.root, approved):
@@ -850,6 +862,128 @@ def cmd_done(ctx, a):
         print(f"row {n} ok" if not why else f"row {n}: {'; '.join(why[:5])}")
     print(f"DONE {mid} on tree {tree}" if not any(rows.values()) else f"NOT DONE {mid}")
     return 1 if any(rows.values()) else 0
+
+def launch_gaps(ctx, mid, head, tree):
+    """Validate opaque local documentation; never execute, dereference or print its values."""
+    def unique(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError("duplicate field")
+            out[key] = value
+        return out
+
+    fd = None
+    try:
+        fd = os.open(ctx.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        for part in (".runs", ctx.goal):
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        child = os.open(f"launch-{mid}.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        os.close(fd)
+        fd = child
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return ["evidence"]
+        with os.fdopen(fd, encoding="utf-8") as fh:
+            fd = None
+            record = json.load(fh, object_pairs_hook=unique)
+    except (OSError, ValueError, RecursionError):
+        return ["evidence"]
+    finally:
+        if fd is not None:
+            os.close(fd)
+    required = ("version", "goal", "milestone", "head", "tree", "mode", "risk",
+                "target", "journey", "smoke", "observe", "stop", "contain", "recover")
+    if not isinstance(record, dict):
+        return ["evidence"]
+    if set(record) - {*required, "previous", "rehearsal"}:
+        return ["fields"]
+    gaps = [key for key in required if key not in record]
+    for key, expected in (("version", 1), ("goal", ctx.goal), ("milestone", mid), ("head", head), ("tree", tree)):
+        if key in record and (record[key] != expected or key == "version" and type(record[key]) is not int):
+            gaps.append(key)
+    for key, choices in (("mode", ("first", "update")), ("risk", ("ordinary", "elevated"))):
+        if key in record and record[key] not in choices:
+            gaps.append(key)
+    strings = ["target", "journey", "smoke", "observe", "stop", "contain", "recover"]
+    strings += [key for key in ("previous", "rehearsal") if key in record]
+    if record.get("mode") == "update":
+        strings.append("previous")
+    touches = ctx.plan["meta"]["touches"]
+    if record.get("risk") == "elevated" or any(t in touches for t in ("data", "auth", "external")):
+        strings.append("rehearsal")
+    gaps += [key for key in strings if not isinstance(record.get(key), str) or not record[key].strip()]
+    return list(dict.fromkeys(gaps))
+
+def factory_tags(root, gid, env=None):
+    """Resolve only real tag refs. Revision parsing also tries lookalike branch names."""
+    prefix = f"refs/tags/goal/{gid}/"
+    refs = git_try(root, "for-each-ref", "--format=%(refname) %(objectname)", prefix,
+                   env=env, text=True, errors="surrogateescape")
+    if refs.returncode:
+        raise PlanError("unreadable local tags")
+    return dict(line[len(prefix):].split(" ", 1) for line in refs.stdout.split("\n") if line.startswith(prefix))
+
+def valid_committed_plan(plan):
+    """Validate the parsed plan without consulting a possibly different working copy."""
+    touches = plan["meta"].get("touches")
+    values = touches if isinstance(touches, list) else [touches]
+    return all(v in TOUCHES for v in values) and not lint(argparse.Namespace(plan=plan))
+
+def cmd_launch(a):
+    """Assess an explicit committed candidate. Prepared means documentary completeness only."""
+    if (getattr(a, "plan", None) is not None or any(
+            not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", value)
+            for value in (getattr(a, "goal", None), a.milestone))):
+        print("goal.py: launch requires explicit safe --goal and --milestone, without --plan", file=sys.stderr)
+        return 2
+    saved_env = dict(os.environ)
+    read_env = {k: v for k, v in saved_env.items() if not k.startswith("GIT_")}
+    read_env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="", GIT_OPTIONAL_LOCKS="0",
+                    GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.fsmonitor", GIT_CONFIG_VALUE_0="false")
+    try:
+        os.environ.clear()
+        os.environ.update(read_env)
+        root = Path(os.path.realpath(git(os.getcwd(), "rev-parse", "--show-toplevel")))
+        head = git(root, "rev-parse", "--verify", "HEAD^{commit}")
+        if (root / RUNTIME_PIN).exists() or file_at(root, head, RUNTIME_PIN) is not None:
+            raise PlanError("legacy checkout")
+        rel = f"docs/goals/{a.goal}/plan.md"
+        obj = blob_at(root, head, rel)
+        if obj is None or obj[0] not in ("100644", "100755"):
+            raise PlanError("unreadable plan")
+        plan = parse_plan(obj[1].decode("utf-8"))
+        if (plan["meta"].get("goal") != a.goal or a.milestone not in plan["milestones"]
+                or not valid_committed_plan(plan)):
+            raise PlanError("malformed plan")
+        tags = factory_tags(root, a.goal)
+        ctx = argparse.Namespace(root=root, plan_rel=rel, plan=plan, goal=a.goal, runs=root / ".runs" / a.goal,
+                                 read_only=True, tag=tags.get,
+                                 plan_at=lambda rev: parse_plan(file_at(root, rev, rel) or ""))
+        tree = git(root, "rev-parse", f"{head}^{{tree}}")
+        gaps = launch_gaps(ctx, a.milestone, head, tree)
+        rows, assessed_tree = done_rows(ctx, a.milestone)
+        approved = tags.get("approved")
+        if not approved or git_try(root, "merge-base", "--is-ancestor", approved, head).returncode:
+            gaps.append("approval")
+        parked = [t["id"] for t in plan["tasks"].values() if t["state"] == "!"]
+        if parked:
+            gaps.append("parked")
+        if assessed_tree != tree or git(root, "rev-parse", "--verify", "HEAD^{commit}") != head:
+            gaps.append("head_changed")
+        failed = [n for n, why in rows.items() if why]
+        incomplete = bool(failed or gaps)
+        print(json.dumps({"goal": a.goal, "milestone": a.milestone, "head": head, "tree": tree,
+                          "failed_rows": failed, "parked": parked, "gaps": gaps,
+                          "status": "incomplete" if incomplete else "prepared", "authorized": False}))
+        return int(incomplete)
+    except (PlanError, MapError, RuntimeError, OSError, ValueError, AttributeError, TypeError, KeyError):
+        print("goal.py: unreadable launch state", file=sys.stderr)
+        return 2
+    finally:
+        os.environ.clear()
+        os.environ.update(saved_env)
 
 def reaches(plan, a, b) -> bool:
     """True when task a needs task b, directly or through other tasks' needs; the visited set ends a cycle."""
@@ -915,11 +1049,11 @@ def status_lines(ctx):
 def cmd_status(ctx, a):
     return print(f"{ctx.goal}: {ctx.plan['meta'].get('title', '')}\n" + "\n".join(status_lines(ctx))) or 0
 
-def ready_tasks(ctx):
+def ready_tasks(plan, mid):
     """(ready, blocked): the active milestone's open tasks in plan order whose needs naming a task are all
     [x], and a 'T4 needs T2 (parked)' line for each other open one."""
-    plan, ready, blocked = ctx.plan, [], []
-    names = plan["milestones"].get(ctx.active(), {}).get("tasks", [])
+    ready, blocked = [], []
+    names = plan["milestones"].get(mid, {}).get("tasks", [])
     for t in (t for t in plan["tasks"].values() if t["id"] in names and t["state"] == " "):
         waits = [n for n in t["needs"] if n in plan["tasks"] and plan["tasks"][n]["state"] != "x"]
         if waits:
@@ -929,15 +1063,78 @@ def ready_tasks(ctx):
             ready.append(t)
     return ready, blocked
 
+def cmd_portfolio(a):
+    """Committed plans and exact local tags for explicit roots; execute no project commands."""
+    read_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    read_env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+    def read_git(root, *args, check=True):
+        proc = git_try(root, *args, env=read_env, text=True, errors="strict")
+        if check and proc.returncode:
+            raise PlanError("unreadable Git state")
+        return proc.stdout.rstrip("\n")
+
+    out = []
+    for slot, supplied in enumerate(a.roots, 1):
+        row = {"slot": slot, "state": "unavailable", "goals": []}
+        try:
+            if not supplied:
+                raise PlanError("empty checkout root")
+            root = Path(supplied).resolve()
+            if root != Path(read_git(root, "rev-parse", "--show-toplevel")).resolve():
+                raise PlanError("not a checkout root")
+            head = read_git(root, "rev-parse", "--verify", "HEAD^{commit}")
+            if (root / RUNTIME_PIN).exists() or read_git(root, "ls-tree", "--name-only", head, "--", RUNTIME_PIN):
+                raise PlanError(MIGRATE_NOTICE)
+            paths = sorted(p for p in read_git(root, "ls-tree", "-r", "-z", "--name-only", head,
+                                               "--", "docs/goals").split("\0")
+                           if re.fullmatch(r"docs/goals/[^/]+/plan\.md", p))
+            goals = []
+            for path in paths:
+                entry = read_git(root, "ls-tree", "-z", head, "--", path)
+                if entry.split(" ", 1)[0] not in ("100644", "100755"):
+                    raise PlanError("unreadable plan")
+                plan = parse_plan(read_git(root, "show", f"{head}:{path}"))
+                gid = plan["meta"].get("goal")
+                if (not isinstance(gid, str) or gid != Path(path).parent.name
+                        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", gid) or not plan["milestones"]
+                        or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", m) for m in plan["milestones"])
+                        or not valid_committed_plan(plan)):
+                    raise PlanError("malformed plan")
+                tags = factory_tags(root, gid, read_env)
+                mid = next((m for m in plan["milestones"] if m not in tags or not read_git(
+                    root, "rev-parse", "-q", "--verify", f"{tags[m]}^{{commit}}", check=False)), None)
+                if mid is None:
+                    continue
+                approved = tags.get("approved")
+                approval = ("absent" if not approved else "divergent" if git_try(
+                    root, "merge-base", "--is-ancestor", approved, head, env=read_env).returncode else "valid")
+                ready, _blocked = ready_tasks(plan, mid)
+                order = list(plan["tasks"])
+                bad_needs = any(n not in order or order.index(n) >= order.index(t["id"])
+                                for t in plan["tasks"].values() for n in t["needs"])
+                open_tasks = any(plan["tasks"][t]["state"] == " " for t in plan["milestones"][mid]["tasks"])
+                action = ("resolve" if approval == "divergent" or bad_needs or open_tasks and not ready else
+                          "approve" if approval == "absent" else "build" if ready else "close")
+                goals.append({"goal": gid, "milestone": mid, "approval": approval, "action": action,
+                              "ready": [t["id"] for t in ready] if action == "build" else [],
+                              "parked": [t["id"] for t in plan["tasks"].values() if t["state"] == "!"]})
+            row.update(state="ok" if goals else "idle", goals=goals)
+        except (PlanError, RuntimeError, OSError, ValueError, AttributeError, TypeError, KeyError):
+            pass  # a failed root has no diagnostic carrying private paths or task prose
+        out.append(row)
+    print(json.dumps(out))
+    return int(any(r["state"] == "unavailable" for r in out))
+
 def cmd_next(ctx, a):
-    ready, blocked = ready_tasks(ctx)
+    ready, blocked = ready_tasks(ctx.plan, ctx.active())
     print("\n".join([f"{t['id']} — {t['title']}" + (f" · gate: {g}" if (g := task_gate(ctx, t)) else "") for t in ready]
                     or [f"no ready task: {b}" for b in blocked] or ["no open task in the active milestone"]))
     return 0 if ready else 1
 
 def cmd_resume(ctx, a):
     outcome = " ".join(l.strip() for l in ctx.plan["sections"].get("Outcome", []) if l.strip())
-    (ready, blocked), first = ready_tasks(ctx), re.split(r"(?<=[.!?])\s", outcome, maxsplit=1)[0]
+    (ready, blocked), first = ready_tasks(ctx.plan, ctx.active()), re.split(r"(?<=[.!?])\s", outcome, maxsplit=1)[0]
     step = (f"{ready[0]['id']} — {ready[0]['title']}" if ready else
             "no ready task; " + "; ".join(blocked) if blocked else "close the milestone")
     head = (f"Continue goal {ctx.goal}: {ctx.plan['meta'].get('title', '')}. Read {ctx.plan_rel} and the "
@@ -1419,13 +1616,13 @@ def main(argv=None):
     [common.add_argument(opt, default=argparse.SUPPRESS) for opt in ("--plan", "--goal")]
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], parents=[common])
     sub = ap.add_subparsers(dest="action", required=True)
-    for name in ("lint", "status", "next", "resume", "packet", "done", "migration-proofs", "cost", "own", "cleanup", "review"):
+    for name in ("lint", "status", "next", "resume", "packet", "done", "migration-proofs", "cost", "own", "cleanup", "review", "launch"):
         p = sub.add_parser(name, parents=[common])
         if name == "own":
             p.add_argument("path", help="a linked worktree to record in .runs/<id>/worktrees.jsonl")
         if name == "cleanup":
             p.add_argument("--apply", action="store_true", help="remove what the dry run lists")
-        if name in ("done", "packet"):
+        if name in ("done", "packet", "launch"):
             p.add_argument("--milestone")
         if name == "packet":
             p.add_argument("--approval", action="store_true", help="write .runs/<id>/approval.html instead")
@@ -1435,7 +1632,13 @@ def main(argv=None):
             p.add_argument("--packet", help="default .runs/<id>/<stage>-review-packet.md")
         if name == "cost":
             p.add_argument("--since", help="git ref whose commit time starts the sum (default goal/<id>/approved)")
+    p = sub.add_parser("portfolio")
+    p.add_argument("roots", nargs="+", metavar="ROOT", help="explicit trusted checkout roots")
     a = ap.parse_args(argv)
+    if a.action == "portfolio":
+        return cmd_portfolio(a)
+    if a.action == "launch":
+        return cmd_launch(a)
     try:
         ctx = find_ctx(getattr(a, "plan", None), getattr(a, "goal", None))
         return globals()["cmd_" + a.action.replace("-", "_")](ctx, a)

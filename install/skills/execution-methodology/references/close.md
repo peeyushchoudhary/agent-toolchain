@@ -29,8 +29,8 @@ preservation with `--count none`.
 
 Clean tree → `gate.py receipt --goal <id> --name full_gate --cmd "<full_gate>"` and `--name e2e
 --cmd "<e2e>"` → merge review (fix commits need fresh receipts) → `goal.py done` prints DONE →
-`goal.py packet` writes the PR body. After review passes and DONE, the chief
-pushes the branch and opens the PR. Then:
+`goal.py packet` writes the PR body. After review passes and DONE, explicit founder authorization permits the branch push and PR.
+Merge, tag pushes, deploy and publish also need that authorization. Then:
 
 1. The PR/milestone head is the commit `done` passed.
 2. Once the founder says to merge, run `gh pr merge <n> --merge`, adding `--delete-branch` only
@@ -45,7 +45,9 @@ pushes the branch and opens the PR. Then:
 
 Archiving/untracking follows [repository.md](repository.md#lifecycle).
 
-Next milestone: same branch.
+For release preparation use [factory.md](factory.md). Prepared never authorizes release.
+
+Next milestone uses the same branch.
 
 With `full_gate: modules`, the full gate is `gate.py receipt --goal <id> --modules all`. After a
 failure, the same command keeps passed modules and retries a failed one once on the same tree; a

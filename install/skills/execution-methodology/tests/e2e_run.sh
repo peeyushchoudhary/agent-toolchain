@@ -351,6 +351,121 @@ label("DONE", "exact candidate tree; full/E2E receipts and labelled review fixtu
 PY
 }
 
+# ── Factory workflows through each installed copy, on the completed disposable candidate ────
+test_factory_round_trip() {  # test_factory_round_trip HARNESS SCRIPTS REPO
+  python3 - "$1" "$2" "$3" <<'PYFACTORY'
+import json, pathlib, shlex, subprocess, sys, time
+
+harness, scripts, location = sys.argv[1:]
+scripts, repo = pathlib.Path(scripts), pathlib.Path(location)
+other = repo.with_name("factory-" + harness)
+lock = repo.parent / ("factory-" + harness + ".lock")
+suite = "python3 -m unittest discover -s tests -t . -v"
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+def run(args, cwd=repo, code=0):
+    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=30)
+    require(result.returncode == code, f"{args!r}: exit {result.returncode}\n{result.stdout}{result.stderr}")
+    return result.stdout + result.stderr
+
+def git(*args, cwd=repo):
+    return run(["git", "-c", "commit.gpgsign=false", *args], cwd).strip()
+
+def goal(action, code=0):
+    return run(["python3", str(scripts / "goal.py"), action, "--goal", "E-1", "--milestone", "M1"], code=code)
+
+def label(name, detail):
+    print(f"e2e_run: {harness + ' factory ' + name:26} ok ({detail})")
+
+head, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+before = goal("done")
+require(before.splitlines()[-1] == f"DONE M1 on tree {tree}", "factory candidate is not DONE")
+git("clone", "-q", str(repo), str(other))
+git("checkout", "-q", "goal/E-1/approved", cwd=other)
+portfolio = run(["python3", str(scripts / "goal.py"), "portfolio", str(repo), str(other)], cwd=repo.parent)
+rows = json.loads(portfolio)
+require([r["slot"] for r in rows] == [1, 2] and all(r["state"] == "ok" for r in rows),
+        "portfolio lost an explicit checkout")
+for row, action, ready in zip(rows, ("close", "build"), ([], ["T1"])):
+    require(len(row["goals"]) == 1, "portfolio lost the active goal")
+    entry = row["goals"][0]
+    require((entry["goal"], entry["milestone"], entry["approval"], entry["action"], entry["ready"], entry["parked"])
+            == ("E-1", "M1", "valid", action, ready, []), "portfolio mixed checkout readiness")
+require(str(repo) not in portfolio and str(other) not in portfolio, "portfolio exposed checkout paths")
+label("portfolio", "committed close/build states remain independent; approval retained")
+git("checkout", "-q", head, cwd=other)
+
+# The lock is private to this rehearsal, outside both checkout roots and the outer gate's lock.
+ready, release = other / ".runs/ready", other / ".runs/release"
+ready.parent.mkdir(parents=True)
+holder = shlex.join([sys.executable, "-c", """import pathlib, time
+pathlib.Path('.runs/ready').write_text('ready')
+end = time.monotonic() + 20
+while not pathlib.Path('.runs/release').exists():
+    if time.monotonic() > end:
+        raise SystemExit('release marker timed out')
+    time.sleep(0.01)
+"""]) + " && " + suite
+admission = ["python3", str(scripts / "gate.py"), "check", "--goal", "E-1"]
+locked = ["--heavy-lock", str(lock)]
+with subprocess.Popen([*admission, "--cmd", holder, *locked], cwd=other,
+                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+    try:
+        end = time.monotonic() + 10
+        while not ready.exists() and proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.01)
+        require(ready.exists(), "installed heavy gate did not start its child")
+        evidence = {p: p.read_bytes() for p in (repo / ".runs").rglob("*") if p.is_file()}
+        marker = repo / ".runs/contender-ran"
+        command = shlex.join([sys.executable, "-c", "import pathlib; pathlib.Path('.runs/contender-ran').touch()"])
+        command += " && " + suite
+        deferred = run([*admission, "--cmd", command, *locked], code=3)
+        require(deferred == "gate: DEFERRED\n" and not marker.exists(), "busy gate executed the contender")
+        require({p: p.read_bytes() for p in (repo / ".runs").rglob("*") if p.is_file()} == evidence,
+                "deferred gate changed evidence")
+        ordinary = run([*admission, "--cmd", suite])
+        require("gate: PASS" in ordinary and ordinary.splitlines()[-1].startswith("budget:"),
+                "ordinary check did not proceed during contention")
+        require(proc.poll() is None, "holder ended before ordinary check")
+    finally:
+        release.write_text("release")
+        out, err = proc.communicate(timeout=30)
+    require(proc.returncode == 0 and "gate: PASS" in out and out.splitlines()[-1].startswith("budget:"),
+            f"holder failed: {out}{err}")
+admitted = run([*admission, "--cmd", command, *locked])
+require(marker.exists() and "gate: PASS" in admitted and admitted.splitlines()[-1].startswith("budget:"),
+        "released gate did not admit the contender")
+require(lock.is_file() and lock.stat().st_mode & 0o777 == 0o600, "private stable lock missing")
+label("admission", "installed holder, deferred contender without evidence, ordinary check, released slot")
+
+incomplete = json.loads(goal("launch", code=1))
+require(incomplete == {"goal": "E-1", "milestone": "M1", "head": head, "tree": tree,
+                       "failed_rows": [], "parked": [], "gaps": ["evidence"],
+                       "status": "incomplete", "authorized": False}, "missing launch evidence was accepted")
+label("incomplete", "DONE remains distinct from undocumented first launch; unauthorized")
+# Local documentation only; the labelled parser review fixture above is not a provider review.
+evidence = {"version": 1, "goal": "E-1", "milestone": "M1", "head": head, "tree": tree,
+            "mode": "first", "risk": "ordinary", "target": "disposable fixture only",
+            "journey": "synthetic add then multiply", "smoke": "local arithmetic unittest receipts",
+            "observe": "watch synthetic results for one local session", "stop": "stop on any wrong result",
+            "contain": "disable exposure; no public endpoint exists",
+            "recover": "discard synthetic state and recreate empty scratch repository; no previous release"}
+(repo / ".runs/E-1/launch-M1.json").write_text(json.dumps(evidence) + "\n")
+prepared_text = goal("launch")
+prepared = json.loads(prepared_text)
+require(prepared == {**incomplete, "gaps": [], "status": "prepared"}, "documented candidate was not prepared")
+require(all(evidence[key] not in prepared_text for key in
+            ("target", "journey", "smoke", "observe", "stop", "contain", "recover")), "launch echoed local evidence")
+require(goal("done") == before and git("rev-parse", "HEAD") == head
+        and git("rev-parse", "HEAD^{tree}") == tree and not git("status", "--porcelain"),
+        "factory workflow changed DONE or the exact candidate")
+label("prepared", "exact first candidate; documentation only, unauthorized; DONE unchanged")
+PYFACTORY
+}
+
 # ── Each harness: install, approval, resume, two tasks, receipts, review fixture, done, packet, cost
 harness_run() {  # harness_run claude|codex
   local h="$1" home="$tmp/home-$1" repo="$tmp/repo-$1" origin="$tmp/origin-$1.git" skill out t f gate
@@ -422,6 +537,8 @@ PY
   case "$out" in "claude: "*$'\n'"codex: "*) ok "$h cost" "$(printf '%s' "$out" | tr '\n' ';')" ;; *) bad "$h cost" "$out" ;; esac
   t="$(gitq -C "$origin" for-each-ref | wc -l | tr -d ' ')"
   [ "$t" = 0 ] && ok "$h push" "nothing pushed to origin" || bad "$h push" "$t ref(s) on origin"
+
+  test_factory_round_trip "$h" "$skill" "$repo" || bad "$h factory rehearsal" "installed CLI flow failed"
 
   # The derived gate's modules, then same-tree reuse, one retry and the refusal after a second failure
   f=.runs/E-1/mod; mkdir -p "$f"

@@ -2,12 +2,13 @@
 summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, the generated index, anchors, generated pointer files, the stale warning); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only review by the other vendor per stage, one guard, two founder touchpoints. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
 read-when: Changing anything under `install/`, or asking how a goal runs, what v7 replaced, its risks or its rollback
 covers: [install/**]
-last-verified: 2026-10-20
+last-verified: 2026-12-12
 ---
 
-# Methodology v7.3
+# Agentic Factory and methodology v7.3
 
-How a goal runs, and why. The rules are in the
+Agentic Factory coordinates local development and first-release preparation. The
+`execution-methodology` skill retains the goal workflow. The rules are in the
 [skill](../../install/skills/execution-methodology/SKILL.md); the decisions are
 [D29](../decisions/decisions.md#d29--simplified-goal-execution-methodology-v7-one-look-per-artifact-a-mechanical-gate-two-touchpoints),
 [D30](../decisions/decisions.md#d30--methodology-v71-context-roles-and-planning-documents-s-2),
@@ -18,6 +19,33 @@ How a goal runs, and why. The rules are in the
 and [D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-builders-never-route-around-a-guard).
 
 ## Shape
+
+Across explicitly selected checkouts, `goal.py portfolio ROOT [ROOT ...]` verifies each root,
+HEAD and committed plan independently, rejecting malformed or legacy inputs. It uses
+`git for-each-ref` under exact local `refs/tags/goal/<id>/` namespaces, never branch fallback.
+Approval is valid only at HEAD or an ancestor. Milestone tags must resolve to commits.
+Input slots identify repositories without exposing paths. No sibling discovery, project commands
+or network reads run. Selection remains manual. Recheck local changes and write overlap before dispatch.
+
+Heavy `gate.py check|baseline|receipt` invocations may share `--heavy-lock FILE`, one stable
+absolute regular file in a trusted private directory outside checkouts and Git metadata.
+Nonblocking POSIX flock covers execution and evidence updates. Never unlink the file.
+Busy admission prints `gate: DEFERRED` and exits 3 before work or evidence changes.
+Retry after the holder finishes, checking surviving children after abnormal exit. Ordinary checks
+remain available. Required samples, retries, full gates and receipts retain their rules.
+
+`goal.py launch --goal ID --milestone MID` checks the exact committed candidate and ignored
+`.runs/<id>/launch-<mid>.json`. It reports failed DONE rows, all parked tasks and evidence gaps.
+It uses exact local tag objects and reuses DONE rows without running tests or project commands.
+Launch disables Git clean/process drivers, external diff, textconv and fsmonitor, prevents lazy
+fetching and transport, and avoids optional Git locks. Ordinary DONE retains Git conversions,
+so cleanliness results can differ. Evidence values are neither executed, dereferenced nor echoed.
+Prepared means local documentary completeness, with `authorized` always false. A human verifies
+identity, evidence and authority. Shared-home adoption is separate from source verification and
+requires installed parity, refreshed sessions and guard and workflow checks per checkout.
+Blocked projects continue their existing workflow. Isolated risky rehearsals, weekly comparisons
+and first-launch recovery follow the [factory runbook](../runbooks/factory.md).
+Push, merge, deploy and publish require explicit founder authorization.
 
 - **Three documents.** A goal is `docs/goals/<id>/`: `spec.md` (at most 400 words: users and
   problem, what changes for the user, `ACn WHEN … THE SYSTEM SHALL …` criteria, non-goals,
@@ -35,8 +63,10 @@ and [D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-bu
   `.claude/rules/<page-slug>.md` for Claude Code and a marked block in the nearest `AGENTS.md`,
   which `global.md`'s reading rule has both harnesses read, never over an unmarked file; `docs.py
   lint` checks the frontmatter, the index and the pointers in the gate. `docs.py links` checks
-  links, anchors and each `AGENTS.md`'s `CLAUDE.md` twin. `docs.py stale` lists pages whose covered
-  paths were committed after `last-verified`: a warning, never a failure. Packets carry
+  links, anchors and each `AGENTS.md`'s `CLAUDE.md` twin. `docs.py stale` compares covered commits
+  with `last-verified` and, on the same day, the page's own commit timestamp. README freshness
+  uses its own last commit. Uncommitted edits are unseen. `verify.sh` treats findings as warnings.
+  Generated navigation stays tracked, private evidence stays ignored in `.runs/`. Packets carry
   identifiers, never pasted text. The skill's
   [repository.md](../../install/skills/execution-methodology/references/repository.md) carries the
   README, layout and lifecycle rules every repository follows.
@@ -102,7 +132,7 @@ and [D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-bu
   verdict, round or grant.
 - **The close** ([close.md](../../install/skills/execution-methodology/references/close.md)): the
   `full_gate`, `e2e` and declared migration receipts, the merge review, `goal.py done` printing
-  DONE, then the chief pushes the branch and opens the PR. Once the founder says to merge, the chief runs `gh pr merge
+  DONE, then explicit founder authorization permits the branch push and PR. Once the founder says to merge, the chief runs `gh pr merge
   <n> --merge`, with `--delete-branch` only at the goal's last milestone; tags
   `goal/<id>/<milestone>` at the PR's head commit and pushes it with `goal/<id>/approved` in one
   atomic push, leased with `--force-with-lease` when a re-approval moved a pushed approval tag; then
@@ -110,7 +140,11 @@ and [D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-bu
   branches, whose work `origin/main` holds (D34).
 - **One review by the other vendor** per stage, read-only and adversarial, with `agents/reviewer.md`,
   run only by `goal.py review --chief <claude|codex> --stage <s>`, which passes the exact model and
-  effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)):
+  effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
+  Claude chiefs use `gpt-6-astra` at `medium`, Codex chiefs use `claude-opus-5-5` at `high`.
+  The wrapper passes the reviewer body and restricts CLI tools or sandbox access. Tests check
+  model/effort agreement, read-only declarations and twin bodies. DONE checks review ancestry,
+  pinned identity and blocking closures, without authenticating the model provider. Stages are
   design whenever `design.md` exists, plan before the approval tag, merge on the milestone diff (with
   the security checklist when `touches` names data, auth or external). One round each, no grant.
   Each closed blocking finding carries `cause: context|logic|spec`, which `goal.py packet` counts;

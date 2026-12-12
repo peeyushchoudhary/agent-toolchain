@@ -2,10 +2,14 @@
 summary: Codex beside Claude Code: the repository layer both share, what the installer writes into `$CODEX_HOME`, how the founder's own Codex session runs as the chief (`goal.py resume`, the pre-push guard, `codex exec --worktree` for builders), and `goal.py review`, which runs the read-only cross-vendor review with the exact model and effort.
 read-when: Running Codex as the chief or as the other vendor's reviewer
 covers: []
-last-verified: 2026-10-15
+last-verified: 2026-12-12
 ---
 
 # Codex
+
+Codex runs Agentic Factory through the `execution-methodology` skill. Shared installation,
+per-project adoption, portfolio selection and launch preparation follow [factory.md](factory.md).
+Push, merge, deploy and publish require explicit founder authorization.
 
 Codex and Claude Code share the repository layer: `AGENTS.md` and `docs/` (`CLAUDE.md` is the one
 line `@AGENTS.md`). Anything both must follow belongs there or in `install/`, never in one harness's
@@ -16,7 +20,9 @@ settings, where the other silently ignores it.
 When `$CODEX_HOME` (default `~/.codex`) exists, `install/install.sh` writes `install/global.md` to
 `$CODEX_HOME/AGENTS.md` (the same bytes as `~/.claude/CLAUDE.md`) and the skill to
 `$CODEX_HOME/skills/execution-methodology/`. It does not touch `config.toml`, and it registers no
-hook. Check parity with `cd install && ./verify.sh --installed`.
+hook. This shared home serves all projects. Reconcile installed edits before replacement.
+After verifying source, check parity with `cd install && ./verify.sh --installed-only` and verify each selected checkout
+independently as [factory.md](factory.md#per-project-adoption) describes.
 
 It also installs the three custom agents, `builder.toml`, `reviewer.toml` and `scout.toml`, into
 `$CODEX_HOME/agents/` (the Claude side gets the `.md` files in `~/.claude/agents/`). Each carries the

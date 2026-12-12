@@ -13,7 +13,13 @@ tree rewrites a PASS receipt for (HEAD's tree, command) as FAIL, keeping the old
 `superseded`. `receipt` needs a clean committed tree and binds its result to (tree, exact command);
 it never deletes a receipt: replacing one carries its failures, or its reasons when it named no test,
 in `rerun_of`, and counts the replacements in `reruns`. Exit codes: 0 PASS, 1 FAIL or refused,
-2 usage/internal.
+2 usage/internal, 3 deferred by a busy --heavy-lock.
+
+`--heavy-lock FILE` optionally admits check, baseline or receipt under a POSIX nonblocking exclusive
+flock for the whole invocation, including modules and recovery. FILE must be absolute, regular and
+outside checkouts in a trusted private directory. It is opened or created with mode 0600 without
+truncation or following a final symlink, and never unlinked. A busy slot prints `gate: DEFERRED`
+without reading or changing run evidence. Omitting the option keeps ordinary checks independent.
 
 `--modules` runs each named module of docs/goals/modules.json in map order, each through the same rules
 (`count` from the map). Its receipts are keyed by "module:<name>\n" + test; `receipt --modules` keeps a
@@ -47,12 +53,14 @@ its budget line. Every record line and receipt carries load readings (`started_a
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import glob
 import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import threading
@@ -791,6 +799,7 @@ def main(argv=None):
         p.add_argument("--goal", required=name != "check")
         p.add_argument("--junit", help="glob of JUnit XML files, relative to the repository root")
         p.add_argument("--runs", help="the .runs directory to use (default: <root>/.runs)")
+        p.add_argument("--heavy-lock", metavar="FILE", help="absolute shared lock outside checkouts for heavy checks")
         if name != "baseline":
             p.add_argument("--count", choices=["none"])
         if name == "receipt":
@@ -811,9 +820,31 @@ def main(argv=None):
         print("gate.py: a --cmd may not start with 'module:', the prefix of module receipt keys", file=sys.stderr)
         return 2
     try:
-        root = repo_root()
-        return {"check": cmd_check, "receipt": cmd_receipt, "baseline": cmd_baseline,
-                "coverage": cmd_coverage}[args.action](args, root)
+        with contextlib.ExitStack() as stack:
+            if getattr(args, "heavy_lock", None) is not None:
+                try:
+                    import fcntl
+                except ImportError:
+                    raise RuntimeError("--heavy-lock requires POSIX flock") from None
+                path = Path(args.heavy_lock)
+                if not path.is_absolute():
+                    raise RuntimeError("--heavy-lock must be an absolute path")
+                # --show-toplevel fails inside Git's own metadata, where a persistent
+                # lock could prevent future index or ref updates.
+                if git(path.parent, "rev-parse", "--git-dir", check=False):
+                    raise RuntimeError("--heavy-lock must be outside checkouts")
+                fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+                stack.callback(os.close, fd)
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise RuntimeError("--heavy-lock must be a regular file")
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    print("gate: DEFERRED")
+                    return 3
+            root = repo_root()
+            return {"check": cmd_check, "receipt": cmd_receipt, "baseline": cmd_baseline,
+                    "coverage": cmd_coverage}[args.action](args, root)
     except (RuntimeError, OSError, ET.ParseError) as exc:
         print(f"gate.py: {exc}", file=sys.stderr)
         return 2

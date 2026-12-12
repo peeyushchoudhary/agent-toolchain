@@ -116,6 +116,167 @@ class RepoCase(unittest.TestCase):
         return self.repo.commit(subject)
 
 
+class PortfolioTest(RepoCase):
+    def test_invalid_touches_marks_root_unavailable(self):
+        for value in ("[unknown]", "[data, unknown]", "{bad: input}", "[[auth]]"):
+            with self.subTest(touches=value):
+                bad = Repo(plan_text(v71=True).replace("[interface]", value), V71_FILES)
+                self.addCleanup(bad.cleanup)
+                self.assertNotEqual(bad.goal("lint").returncode, 0)
+                res = bad.goal("portfolio", str(bad.dir), str(self.repo.dir))
+                self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+                invalid, good = json.loads(res.stdout)
+                self.assertEqual(invalid, {"slot": 1, "state": "unavailable", "goals": []})
+                self.assertEqual(good["goals"][0]["action"], "build")
+                self.assertEqual(bad.goal("launch", "--goal", "F-9", "--milestone", "M1").returncode, 2)
+
+    def test_empty_root_does_not_select_cwd(self):
+        res = self.repo.goal("portfolio", "", ".")
+        self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+        empty, explicit = json.loads(res.stdout)
+        self.assertEqual(empty, {"slot": 1, "state": "unavailable", "goals": []})
+        self.assertEqual((explicit["slot"], explicit["state"]), (2, "ok"))
+        self.assertEqual(explicit["goals"][0]["goal"], "F-9")
+
+    def test_mismatched_bracket_preserves_other_roots(self):
+        bad = Repo(plan_text().replace("[none]", "[none}"))
+        self.addCleanup(bad.cleanup)
+        res = subprocess.run([sys.executable, str(GOAL), "portfolio", str(bad.dir), str(self.repo.dir)],
+                             env=env(), capture_output=True, text=True, timeout=5)
+        self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+        unavailable, healthy = json.loads(res.stdout)
+        self.assertEqual(unavailable, {"slot": 1, "state": "unavailable", "goals": []})
+        self.assertEqual(healthy["goals"][0]["ready"], ["T1", "T2"])
+        for malformed in ("[}", "[none}", "{a: [1}}", "{a: 1]"):
+            with self.assertRaises(ValueError, msg=malformed):
+                goal.flow(malformed)
+
+    def test_portfolio_keeps_roots_independent(self):
+        other = Repo()
+        self.addCleanup(other.cleanup)
+        other.git("tag", "-d", "goal/F-9/approved")
+        other.git("branch", "goal/F-9/approved")  # a branch grants no approval
+        self.repo.git("branch", "goal/F-9/M1")  # only a local tag closes a milestone
+        self.repo.write("docs/goals/A-1/plan.md", plan_text().replace("F-9", "A-1"))
+        self.repo.write("docs/goals/Z-1/plan.md", plan_text().replace("F-9", "Z-1"))
+        self.repo.commit("F-9: several goals")
+        for mid in ("M1", "M2"):
+            self.repo.git("tag", f"goal/Z-1/{mid}")
+        self.repo.tick("T1")
+        self.repo.git("add", PLAN)
+        self.repo.write(PLAN, "dirty malformed plan; never use this")
+        self.repo.write("docs/goals/LOCAL/plan.md", "untracked plan")
+        self.repo.write("emit.py", "raise RuntimeError('portfolio must not execute project code')\n")
+        before = self.repo.git("status", "--porcelain", "--untracked-files=all")
+        index = self.repo.git("write-tree")
+        missing = other.dir / "missing"
+        res = self.repo.goal("portfolio", str(other.dir), str(missing), str(self.repo.dir))
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(res.stderr, "")
+        build = {"goal": "F-9", "milestone": "M1", "approval": "valid", "action": "build",
+                 "ready": ["T1", "T2"], "parked": []}
+        self.assertEqual(json.loads(res.stdout), [
+            {"slot": 1, "state": "ok", "goals": [{**build, "approval": "absent", "action": "approve", "ready": []}]},
+            {"slot": 2, "state": "unavailable", "goals": []},
+            {"slot": 3, "state": "ok", "goals": [
+                {**build, "goal": "A-1", "approval": "absent", "action": "approve", "ready": []}, build]}])
+        self.assertNotIn(str(self.repo.dir), res.stdout + res.stderr)
+        self.assertNotIn(str(other.dir), res.stdout + res.stderr)
+        for text in ("alpha", "unittest", "dirty", "LOCAL"):
+            self.assertNotIn(text, res.stdout)
+        self.assertEqual(self.repo.git("status", "--porcelain", "--untracked-files=all"), before)
+        self.assertEqual(self.repo.git("write-tree"), index)
+        self.assertFalse(self.repo.path(".runs").exists())
+        self.assertFalse(other.path(".runs").exists())
+
+        dependency = plan_text().replace("tests-may-change: tests/test_a.py\n",
+                                          "tests-may-change: tests/test_a.py\nneeds: T1\n")
+        cases = (
+            ("ready dependency", dependency.replace("[ ] T1", "[x] T1"), "valid", (), "build", ["T2"], []),
+            ("parked dependency", dependency.replace("[ ] T1", "[!] T1"), "valid", (), "resolve", [], ["T1"]),
+            ("absent blocked", dependency.replace("[ ] T1", "[!] T1"), "absent", (), "resolve", [], ["T1"]),
+            ("parked independent", plan_text().replace("[ ] T1", "[!] T1"), "valid", (), "build", ["T2"], ["T1"]),
+            ("unknown dependency", dependency.replace("needs: T1", "needs: T99"), "valid", (), "resolve", [], []),
+            ("absent and unknown", dependency.replace("needs: T1", "needs: T99"), "absent", (), "resolve", [], []),
+            ("non-earlier dependency", dependency.replace("needs: T1", "needs: T3"), "valid", (), "resolve", [], []),
+            ("self dependency", dependency.replace("needs: T1", "needs: T2"), "valid", (), "resolve", [], []),
+            ("divergent approval", plan_text(), "divergent", (), "resolve", [], []),
+            ("close", plan_text().replace("[ ] T1", "[x] T1").replace("[ ] T2", "[!] T2"),
+             "valid", (), "close", [], ["T2"]),
+            ("absent close", plan_text().replace("[ ] T1", "[x] T1").replace("[ ] T2", "[x] T2"),
+             "absent", (), "approve", [], []),
+            ("tagged milestone", plan_text(), "valid", ("M1",), "build", ["T3"], []),
+            ("completed goal", plan_text(), "valid", ("M1", "M2"), None, [], []),
+        )
+        for name, plan, approval, tagged, action, ready, parked in cases:
+            with self.subTest(name=name):
+                repo = Repo(plan)
+                self.addCleanup(repo.cleanup)
+                if approval == "absent":
+                    repo.git("tag", "-d", "goal/F-9/approved")
+                elif approval == "divergent":
+                    side = repo.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "side approval")
+                    repo.git("tag", "-f", "goal/F-9/approved", side)
+                for mid in tagged:
+                    repo.git("tag", f"goal/F-9/{mid}")
+                res = repo.goal("portfolio", str(repo.dir))
+                self.assertEqual((res.returncode, res.stderr), (0, ""), res.stdout + res.stderr)
+                expected = {**build, "approval": approval, "action": action, "ready": ready, "parked": parked,
+                            "milestone": "M2" if tagged else "M1"}
+                self.assertEqual(json.loads(res.stdout), [
+                    {"slot": 1, "state": "ok" if action else "idle", "goals": [expected] if action else []}])
+                self.assertFalse(repo.path(".runs").exists())
+
+        for field, value in (("goal: F-9", "goal: F-10"),
+                             ("goal: F-9", "goal: /private/fixture"),
+                             ("goal: F-9", "goal: task prose"),
+                             ("goal: F-9", "goal: F-9^{tree}"),
+                             ("M1:", "../fixture:"),
+                             ("M1:", "task prose:"),
+                             ("M1:", "M1^{tree}:")):
+            with self.subTest(identifier=value):
+                repo = Repo(plan=plan_text().replace(field, value))
+                self.addCleanup(repo.cleanup)
+                res = repo.goal("portfolio", str(repo.dir), str(other.dir))
+                self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+                rows = json.loads(res.stdout)
+                self.assertEqual(rows[0], {"slot": 1, "state": "unavailable", "goals": []})
+                self.assertEqual(rows[1]["goals"][0]["approval"], "absent")
+                self.assertNotIn(value.split(": ", 1)[-1].removesuffix(":"), res.stdout)
+
+        overrides = {"GIT_DIR": str(self.repo.dir / ".git"), "GIT_WORK_TREE": str(self.repo.dir),
+                     "GIT_COMMON_DIR": str(self.repo.dir / ".git"),
+                     "GIT_INDEX_FILE": str(self.repo.dir / ".git/index"),
+                     "GIT_OBJECT_DIRECTORY": str(self.repo.dir / ".git/objects"),
+                     "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(self.repo.dir / ".git/objects"),
+                     "GIT_NAMESPACE": "elsewhere", "GIT_CONFIG_COUNT": "1",
+                     "GIT_CONFIG_KEY_0": "core.worktree", "GIT_CONFIG_VALUE_0": str(self.repo.dir)}
+        res = other.goal("portfolio", str(other.dir), str(self.repo.dir), **overrides)
+        self.assertEqual((res.returncode, res.stderr), (0, ""), res.stdout + res.stderr)
+        rows = json.loads(res.stdout)
+        self.assertEqual(rows[0]["goals"][0]["approval"], "absent")
+        self.assertEqual([g["goal"] for g in rows[1]["goals"]], ["A-1", "F-9"])
+        self.assertEqual(rows[1]["goals"][1]["approval"], "valid")
+
+        # Run outside a checkout, with unavailable inputs before and after a good root.
+        plain = Path(tempfile.mkdtemp(prefix="portfolio-"))
+        self.addCleanup(shutil.rmtree, plain, True)
+        legacy = Repo(files={goal.RUNTIME_PIN: "{}"})
+        malformed = Repo(plan="not a plan")
+        bad_shape = Repo(plan=plan_text().replace("milestones:\n", "milestones: [broken]\n"))
+        for repo in (legacy, malformed, bad_shape):
+            self.addCleanup(repo.cleanup)
+        roots = (plain, other.path("tests"), legacy.dir, malformed.dir, bad_shape.dir, other.dir, other.path(PLAN))
+        res = subprocess.run([sys.executable, str(GOAL), "portfolio", *map(str, roots)], cwd=plain,
+                             env=env(), capture_output=True, text=True, timeout=120)
+        self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+        records = json.loads(res.stdout)
+        self.assertEqual([r["slot"] for r in records], list(range(1, len(roots) + 1)))
+        self.assertEqual([r["state"] for r in records], ["unavailable"] * 5 + ["ok", "unavailable"])
+        for root in roots:
+            self.assertNotIn(str(root), res.stdout + res.stderr)
+
+
 class LintTest(RepoCase):
     plan = (plan_text().replace("  M2: {tasks: [T3], e2e: \"" + E2E + "\"}", "  M2: {tasks: [T9]}")
             .replace("touches: [none]\n", "").replace("writes: src/c/**", "writes: docs/**"))
@@ -535,6 +696,326 @@ class ModuleRowTest(RepoCase):
                       self.repo.read(".runs/F-9/packet.md"))
 
 class DoneTest(RepoCase):
+    def test_launch_does_not_execute_clean_filters(self):
+        repo = Repo(files={".gitattributes": "src/a/*.py filter=record\n"})
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        marker = repo.path(".runs/filter-called")
+        repo.write(".runs/filter.py", """import sys
+from pathlib import Path
+Path('.runs/filter-called').write_text('called')
+if sys.argv[1] == 'clean':
+    sys.stdout.buffer.write(sys.stdin.buffer.read())
+else:
+    def read_packets():
+        data = b''
+        while True:
+            size = int(sys.stdin.buffer.read(4) or b'0000', 16)
+            if not size:
+                return data
+            data += sys.stdin.buffer.read(size - 4)
+
+    def send(*packets):
+        for packet in packets:
+            sys.stdout.buffer.write(f'{len(packet) + 4:04x}'.encode() + packet)
+        sys.stdout.buffer.write(b'0000')
+        sys.stdout.buffer.flush()
+
+    read_packets()
+    send(b'git-filter-server\\n', b'version=2\\n')
+    read_packets()
+    send(b'capability=clean\\n')
+    while read_packets():
+        content = read_packets()
+        send(b'status=success\\n')
+        send(content)
+        send()
+""")
+        filtered = repo.path("src/a/x.py")
+        original = filtered.read_bytes()
+        for driver in ("clean", "process"):
+            repo.git("config", "filter.record.clean", shlex.join([sys.executable, ".runs/filter.py", "clean"]))
+            if driver == "process":
+                repo.git("config", "filter.record.process", shlex.join([sys.executable, ".runs/filter.py", "process"]))
+            repo.git("config", "filter.record.required", "true")
+            for dirty in (False, True):
+                with self.subTest(driver=driver, dirty=dirty):
+                    filtered.write_bytes(original.replace(b"1", b"2") if dirty else original)
+                    before = repo.git("status", "--porcelain", "--untracked-files=all")
+                    self.assertEqual(before, "M src/a/x.py" if dirty else "")
+                    self.assertTrue(marker.exists(), "ordinary status must exercise the configured filter")
+                    marker.unlink()
+                    stamp = filtered.stat()
+                    os.utime(filtered, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+                    index = repo.path(".git/index")
+                    index_before = (index.read_bytes(), index.stat().st_mtime_ns)
+                    snapshot = {p: (p.read_bytes(), p.stat().st_mtime_ns)
+                                for p in repo.dir.rglob("*") if p.is_file() and ".git" not in p.parts}
+                    res = repo.goal("launch", "--goal", "F-9", "--milestone", "M1")
+                    self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+                    self.assertEqual(json.loads(res.stdout)["failed_rows"], [2] if dirty else [])
+                    self.assertFalse(marker.exists(), "launch executed a Git filter")
+                    self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), index_before)
+                    self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns)
+                                      for p in repo.dir.rglob("*") if p.is_file() and ".git" not in p.parts}, snapshot)
+                    self.assertEqual(repo.git("status", "--porcelain", "--untracked-files=all"), before)
+                    marker.unlink(missing_ok=True)
+                    os.utime(filtered, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 4_000_000_000))
+                    res = repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+                    self.assertEqual(res.returncode, int(dirty), res.stdout + res.stderr)
+                    self.assertTrue(marker.exists(), "ordinary done must retain Git filter semantics")
+                    marker.unlink()
+
+    def test_factory_requires_exact_tag_refs(self):
+        repo = self.repo
+        repo.close()
+        approval = "goal/F-9/approved"
+        original = repo.git("rev-parse", approval)
+        head = repo.git("rev-parse", "HEAD")
+        record = {"version": 1, "goal": "F-9", "milestone": "M1", "head": head, "tree": repo.tree(),
+                  "mode": "first", "risk": "ordinary",
+                  **{key: "fixture" for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover")}}
+        repo.write(".runs/F-9/launch-M1.json", json.dumps(record))
+        repo.git("tag", "-d", approval)
+        repo.git("branch", "refs/tags/" + approval, original)
+        repo.git("branch", "refs/tags/goal/F-9/M1", head)
+        def portfolio():
+            res = repo.goal("portfolio", ".")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            return json.loads(res.stdout)[0]["goals"][0]
+
+        launch = ("launch", "--goal", "F-9", "--milestone", "M1")
+        res = repo.goal(*launch)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("approval", json.loads(res.stdout)["gaps"])
+        entry = portfolio()
+        self.assertEqual((entry["milestone"], entry["approval"], entry["action"]), ("M1", "absent", "approve"))
+
+        repo.git("tag", "-a", approval, original, "-m", "annotated approval")
+        self.assertEqual(portfolio()["approval"], "valid")
+        res = repo.goal(*launch)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(json.loads(res.stdout)["status"], "prepared")
+        repo.git("tag", "-a", "goal/F-9/M1", head, "-m", "closed")
+        self.assertEqual(portfolio()["milestone"], "M2")
+
+    def test_launch_separates_done_from_prepared(self):
+        self.repo.close()
+        before = self.repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+        self.assertEqual(before.returncode, 0, before.stdout + before.stderr)
+        head, tree = self.repo.git("rev-parse", "HEAD"), self.repo.tree()
+        record = ".runs/F-9/launch-M1.json"
+        reference = "LOCAL-EVIDENCE-REFERENCE"
+        evidence = {"version": 1, "goal": "F-9", "milestone": "M1", "head": head, "tree": tree,
+                    "mode": "first", "risk": "ordinary",
+                    **{key: reference for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover")}}
+
+        def launch(repo=self.repo, mid="M1", code=1, **extra):
+            res = repo.goal("launch", "--goal", "F-9", "--milestone", mid, **extra)
+            self.assertEqual((res.returncode, res.stderr), (code, ""), res.stdout + res.stderr)
+            data = json.loads(res.stdout)
+            self.assertEqual(set(data), {"goal", "milestone", "head", "tree", "failed_rows", "parked",
+                                         "gaps", "status", "authorized"})
+            self.assertEqual((data["goal"], data["milestone"]), ("F-9", mid))
+            self.assertEqual(data["head"], repo.git("rev-parse", "HEAD"))
+            self.assertEqual(data["tree"], repo.tree())
+            self.assertEqual(data["status"], "prepared" if code == 0 else "incomplete")
+            self.assertIs(data["authorized"], False)
+            for private in (reference, str(repo.dir), FULL, E2E):
+                self.assertNotIn(private, res.stdout + res.stderr)
+            return data
+
+        self.assertIn("evidence", launch()["gaps"])
+        self.repo.write(record, json.dumps(evidence))
+        snapshot = {p: p.read_bytes() for p in self.repo.path(".runs").rglob("*") if p.is_file()}
+        index = self.repo.path(".git/index").read_bytes()
+        data = launch(code=0)
+        self.assertEqual((data["failed_rows"], data["parked"], data["gaps"]), ([], [], []))
+        self.assertEqual({p: p.read_bytes() for p in snapshot}, snapshot)
+        self.assertEqual(self.repo.path(".git/index").read_bytes(), index)
+        self.assertEqual(set(p for p in self.repo.path(".runs").rglob("*") if p.is_file()), set(snapshot))
+        after = self.repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+        self.assertEqual((after.returncode, after.stdout, after.stderr),
+                         (before.returncode, before.stdout, before.stderr))
+
+        for mode in ("first", "update"):
+            self.repo.write(record, json.dumps({**evidence, "mode": mode, "previous": reference}))
+            self.assertEqual(launch(code=0)["gaps"], [])
+        for key, value in (("version", True), ("version", 2), ("goal", "F-8"), ("milestone", "M2"),
+                           ("head", head[:10]), ("head", "0" * 40), ("tree", "0" * 40),
+                           ("mode", "other"), ("risk", "other"), ("previous", " "), ("rehearsal", 1)):
+            with self.subTest(field=key, value=value):
+                self.repo.write(record, json.dumps({**evidence, key: value}))
+                self.assertIn(key, launch()["gaps"])
+        for key in evidence:
+            with self.subTest(missing=key):
+                self.repo.write(record, json.dumps({k: v for k, v in evidence.items() if k != key}))
+                self.assertIn(key, launch()["gaps"])
+        for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover"):
+            for value in (" ", None, [reference]):
+                with self.subTest(field=key, value=value):
+                    self.repo.write(record, json.dumps({**evidence, key: value}))
+                    self.assertIn(key, launch()["gaps"])
+        for raw in ("{broken", "[]", "null", "[" * 2000 + "]" * 2000,
+                    json.dumps({**evidence, "unknown": reference}),
+                    json.dumps(evidence)[:-1] + ', "mode": "first"}'):
+            with self.subTest(malformed=raw):
+                self.repo.write(record, raw)
+                self.assertTrue(launch()["gaps"])
+        self.repo.path(record).write_bytes(b"\xff")
+        self.assertIn("evidence", launch()["gaps"])
+        for patch, gap in (({"mode": "update"}, "previous"), ({"risk": "elevated"}, "rehearsal")):
+            self.repo.write(record, json.dumps({**evidence, **patch}))
+            self.assertIn(gap, launch()["gaps"])
+            self.repo.write(record, json.dumps({**evidence, **patch, gap: reference}))
+            launch(code=0)
+
+        # Ref names cannot impersonate the approval tag, even when both exist.
+        approved = self.repo.git("rev-parse", "refs/tags/goal/F-9/approved")
+        side = self.repo.git("commit-tree", "HEAD^{tree}", "-m", "unrelated approval")
+        self.repo.git("branch", "goal/F-9/approved", side)
+        self.repo.write(record, json.dumps(evidence))
+        launch(code=0)
+        self.repo.git("tag", "-d", "goal/F-9/approved")
+        self.assertIn("approval", launch()["gaps"])
+        self.repo.git("tag", "goal/F-9/approved", side)
+        self.assertIn("approval", launch()["gaps"])
+        self.repo.git("tag", "-f", "goal/F-9/approved", approved)
+        self.repo.git("branch", "-D", "goal/F-9/approved")
+        self.repo.git("tag", "goal/F-9/M1")  # an explicit closed milestone can still be assessed
+        launch(code=0)
+
+        # A dirty plan cannot change the committed identity or the risk requirement.
+        self.repo.write(PLAN, "goal: ../../private\nmalformed working plan")
+        self.repo.write(record, json.dumps(evidence))
+        data = launch()
+        self.assertEqual(data["failed_rows"], [2])
+        self.assertEqual(data["gaps"], [])
+        # Restore the exact bytes without resetting the worktree.
+        self.repo.path(PLAN).write_bytes(subprocess.run(
+            ["git", "show", f"HEAD:{PLAN}"], cwd=self.repo.dir, env=env(), capture_output=True, check=True).stdout)
+
+        # Reject every symlink component and non-regular final records without opening a FIFO.
+        for rel in (record, ".runs/F-9", ".runs"):
+            path = self.repo.path(rel)
+            held = path.with_name(path.name + "-held")
+            path.rename(held)
+            path.symlink_to(held, target_is_directory=held.is_dir())
+            try:
+                self.assertIn("evidence", launch()["gaps"])
+            finally:
+                path.unlink()
+                held.rename(path)
+        self.repo.path(record).unlink()
+        os.mkfifo(self.repo.path(record))
+        try:
+            self.assertIn("evidence", launch()["gaps"])
+        finally:
+            self.repo.path(record).unlink()
+        self.repo.path(record).mkdir()
+        self.assertIn("evidence", launch()["gaps"])
+        self.repo.path(record).rmdir()
+        self.repo.write(record, json.dumps(evidence))
+        self.repo.write(".runs/F-9/review.md", reference + "\n")
+        self.assertIn(8, launch()["failed_rows"])
+        self.repo.review("No findings.\n")
+        receipt = receipt_path(self.repo.dir, "F-9", tree, FULL)
+        raw = receipt.read_text()
+        receipt.write_text(json.dumps({**json.loads(raw), "verdict": "FAIL"}))
+        self.assertIn(7, launch()["failed_rows"])
+        receipt.write_text(raw)
+
+        for args in (("launch",), ("launch", "--goal", "F-9"), ("launch", "--milestone", "M1"),
+                     ("launch", "--goal", "../private", "--milestone", "M1"),
+                     ("launch", "--goal", "F-9", "--milestone", "../private"),
+                     ("launch", "--goal", "F-9", "--milestone", "M99"),
+                     ("launch", "--goal", "F-9", "--milestone", "M1", "--plan", PLAN)):
+            res = self.repo.goal(*args)
+            self.assertEqual((res.returncode, res.stdout), (2, ""), res.stdout + res.stderr)
+            self.assertNotIn("private", res.stderr)
+            self.assertNotIn(FULL, res.stderr)
+
+        for touches in ("data", "auth", "external"):
+            with self.subTest(touches=touches):
+                repo = Repo(plan_text().replace("touches: [none]", f"touches: [{touches}]"))
+                self.addCleanup(repo.cleanup)
+                repo.close()
+                fresh = {**evidence, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}
+                repo.write(record, json.dumps(fresh))
+                self.assertIn("rehearsal", launch(repo)["gaps"])
+                repo.write(record, json.dumps({**fresh, "rehearsal": reference}))
+                launch(repo, code=0)
+
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        old = {**evidence, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree(),
+               "mode": "update", "previous": reference}
+        repo.write(record, json.dumps(old))
+        launch(repo, code=0)
+        repo.write("src/b/update.py", "UPDATE = True\n")
+        repo.commit("[T2] update candidate")
+        data = launch(repo)
+        self.assertEqual(data["failed_rows"], [7, 8])
+        self.assertIn("head", data["gaps"])
+        self.assertIn("tree", data["gaps"])
+        for cmd, name in ((FULL, "full_gate"), (E2E, "e2e")):
+            res = repo.receipt(cmd, name)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        repo.review("No findings.\n")
+        repo.write(record, json.dumps({**old, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}))
+        launch(repo, code=0)
+
+        # Even a same-tree HEAD change during assessment prevents prepared.
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        actual = goal.done_rows
+        candidate = repo.git("rev-parse", "HEAD")
+        next_head = repo.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "[T2] same tree")
+
+        def moving_rows(ctx, mid):
+            result = actual(ctx, mid)
+            repo.git("update-ref", "HEAD", next_head)
+            return result
+
+        output, saved_env = io.StringIO(), dict(os.environ)
+        with patch.object(goal.os, "getcwd", return_value=str(repo.dir)), patch.object(
+                goal, "done_rows", side_effect=moving_rows), redirect_stdout(output):
+            code = goal.main(["launch", "--goal", "F-9", "--milestone", "M1"])
+        self.assertEqual(code, 1, output.getvalue())
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["head"], candidate)
+        self.assertEqual(data["failed_rows"], [])
+        self.assertEqual(data["gaps"], ["head_changed"])
+        self.assertIs(data["authorized"], False)
+        self.assertEqual(dict(os.environ), saved_env)
+
+        # DONE accepts a documented parked task; launch exposes it across milestone boundaries.
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        repo.tick("T1", "!")
+        repo.edit(PLAN, "## Parked\n", "## Parked\n\n- T1: deferred.\n")
+        repo.commit("F-9: park prior work")
+        for mid, tid in (("M1", None), ("M2", "T3")):
+            if tid:
+                repo.git("tag", "goal/F-9/M1")
+                repo.tick(tid)
+                repo.commit(f"[{tid}] gamma")
+            for cmd, name in ((FULL, "full_gate"), (E2E, "e2e")):
+                res = repo.receipt(cmd, name)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            repo.review("No findings.\n")
+            res = repo.goal("done", "--goal", "F-9", "--milestone", mid)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            fresh = {**evidence, "milestone": mid, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}
+            repo.write(f".runs/F-9/launch-{mid}.json", json.dumps(fresh))
+            data = launch(repo, mid)
+            self.assertEqual(data["failed_rows"], [])
+            self.assertEqual(data["parked"], ["T1"])
+            self.assertIn("parked", data["gaps"])
+
     def test_all_green_prints_done(self):
         self.repo.close()
         code, rows, res = self.done()
