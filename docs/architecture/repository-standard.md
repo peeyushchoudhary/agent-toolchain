@@ -56,6 +56,10 @@ by hand.
 **Records and pages.** `decisions.md`, `measurements.md`, `docs/goals/<id>/**` and, in a
 repository that has one, `docs/agents/lessons.md` are records: dated entries that may name removed
 components as rationale.
+`decisions.md` and past reviews retain the model used at the time. Check
+[roles.md](../../install/skills/execution-methodology/references/roles.md) for current pins.
+The tests compare those pins with both harnesses' agent files, the review command and
+the examples in the [Codex runbook](../runbooks/codex.md).
 `docs/goals/modules.json` states the current map. Every other page states what is true now; history
 stays in git and its tags.
 
