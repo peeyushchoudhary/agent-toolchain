@@ -117,6 +117,14 @@ class RepoCase(unittest.TestCase):
 
 
 class PortfolioTest(RepoCase):
+    def test_empty_root_does_not_select_cwd(self):
+        res = self.repo.goal("portfolio", "", ".")
+        self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+        empty, explicit = json.loads(res.stdout)
+        self.assertEqual(empty, {"slot": 1, "state": "unavailable", "goals": []})
+        self.assertEqual((explicit["slot"], explicit["state"]), (2, "ok"))
+        self.assertEqual(explicit["goals"][0]["goal"], "F-9")
+
     def test_mismatched_bracket_preserves_other_roots(self):
         bad = Repo(plan_text().replace("[none]", "[none}"))
         self.addCleanup(bad.cleanup)

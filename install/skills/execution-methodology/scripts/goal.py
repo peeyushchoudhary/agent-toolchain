@@ -1058,6 +1058,8 @@ def cmd_portfolio(a):
     for slot, supplied in enumerate(a.roots, 1):
         row = {"slot": slot, "state": "unavailable", "goals": []}
         try:
+            if not supplied:
+                raise PlanError("empty checkout root")
             root = Path(supplied).resolve()
             if root != Path(read_git(root, "rev-parse", "--show-toplevel")).resolve():
                 raise PlanError("not a checkout root")

@@ -144,6 +144,8 @@ guard changes, product identifiers or launch calendars.
 
 - 2026-12-12 T2 R1: Stop at an unmatched closing delimiter before parsing another value (default).
 
+- 2026-12-12 T2 R4: Reject an empty argument before path normalization while keeping explicit dot valid (default).
+
 ## Parked
 
 - Shared reviewer policy, model benchmarking, generalized sandboxing, real
