@@ -823,7 +823,14 @@ def done_rows(ctx, mid):
         state = plan["tasks"].get(tid, {}).get("state")
         if state != "x" and not (state == "!" and re.search(rf"\b{tid}\b", parked)):
             rows[1].append(f"{tid} is {'parked without a Parked line' if state == '!' else 'not [x]'}")
-    dirty = [l for l in git(ctx.root, "status", "--porcelain", "--untracked-files=all").splitlines()
+    status_args = []
+    if getattr(ctx, "read_only", False):
+        # Compare without executing repository filters; ordinary done keeps Git's conversions.
+        for key in git(ctx.root, "config", "--null", "--name-only", "--get-regexp",
+                       r"^filter\..*\.(clean|process)$", check=False).split("\0"):
+            if key:
+                status_args += ["-c", f"{key}=", "-c", f"{key.rsplit('.', 1)[0]}.required=false"]
+    dirty = [l for l in git(ctx.root, *status_args, "status", "--porcelain", "--untracked-files=all").splitlines()
              if not l[3:].startswith(".runs/")]
     rows[2] += [f"{len(dirty)} uncommitted path(s), first {dirty[0][3:]}"] if dirty else []
     if not rev_ok(ctx.root, approved):

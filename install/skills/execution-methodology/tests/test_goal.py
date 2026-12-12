@@ -696,6 +696,76 @@ class ModuleRowTest(RepoCase):
                       self.repo.read(".runs/F-9/packet.md"))
 
 class DoneTest(RepoCase):
+    def test_launch_does_not_execute_clean_filters(self):
+        repo = Repo(files={".gitattributes": "src/a/*.py filter=record\n"})
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        marker = repo.path(".runs/filter-called")
+        repo.write(".runs/filter.py", """import sys
+from pathlib import Path
+Path('.runs/filter-called').write_text('called')
+if sys.argv[1] == 'clean':
+    sys.stdout.buffer.write(sys.stdin.buffer.read())
+else:
+    def read_packets():
+        data = b''
+        while True:
+            size = int(sys.stdin.buffer.read(4) or b'0000', 16)
+            if not size:
+                return data
+            data += sys.stdin.buffer.read(size - 4)
+
+    def send(*packets):
+        for packet in packets:
+            sys.stdout.buffer.write(f'{len(packet) + 4:04x}'.encode() + packet)
+        sys.stdout.buffer.write(b'0000')
+        sys.stdout.buffer.flush()
+
+    read_packets()
+    send(b'git-filter-server\\n', b'version=2\\n')
+    read_packets()
+    send(b'capability=clean\\n')
+    while read_packets():
+        content = read_packets()
+        send(b'status=success\\n')
+        send(content)
+        send()
+""")
+        filtered = repo.path("src/a/x.py")
+        original = filtered.read_bytes()
+        for driver in ("clean", "process"):
+            repo.git("config", "filter.record.clean", shlex.join([sys.executable, ".runs/filter.py", "clean"]))
+            if driver == "process":
+                repo.git("config", "filter.record.process", shlex.join([sys.executable, ".runs/filter.py", "process"]))
+            repo.git("config", "filter.record.required", "true")
+            for dirty in (False, True):
+                with self.subTest(driver=driver, dirty=dirty):
+                    filtered.write_bytes(original.replace(b"1", b"2") if dirty else original)
+                    before = repo.git("status", "--porcelain", "--untracked-files=all")
+                    self.assertEqual(before, "M src/a/x.py" if dirty else "")
+                    self.assertTrue(marker.exists(), "ordinary status must exercise the configured filter")
+                    marker.unlink()
+                    stamp = filtered.stat()
+                    os.utime(filtered, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 2_000_000_000))
+                    index = repo.path(".git/index")
+                    index_before = (index.read_bytes(), index.stat().st_mtime_ns)
+                    snapshot = {p: (p.read_bytes(), p.stat().st_mtime_ns)
+                                for p in repo.dir.rglob("*") if p.is_file() and ".git" not in p.parts}
+                    res = repo.goal("launch", "--goal", "F-9", "--milestone", "M1")
+                    self.assertEqual((res.returncode, res.stderr), (1, ""), res.stdout + res.stderr)
+                    self.assertEqual(json.loads(res.stdout)["failed_rows"], [2] if dirty else [])
+                    self.assertFalse(marker.exists(), "launch executed a Git filter")
+                    self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), index_before)
+                    self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns)
+                                      for p in repo.dir.rglob("*") if p.is_file() and ".git" not in p.parts}, snapshot)
+                    self.assertEqual(repo.git("status", "--porcelain", "--untracked-files=all"), before)
+                    marker.unlink(missing_ok=True)
+                    os.utime(filtered, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 4_000_000_000))
+                    res = repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+                    self.assertEqual(res.returncode, int(dirty), res.stdout + res.stderr)
+                    self.assertTrue(marker.exists(), "ordinary done must retain Git filter semantics")
+                    marker.unlink()
+
     def test_factory_requires_exact_tag_refs(self):
         repo = self.repo
         repo.close()
