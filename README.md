@@ -45,7 +45,10 @@ flowchart LR
 Once the founder tags a goal approved, the chief session hands each task to a builder in its own
 worktree, records gate receipts, has the other vendor review the milestone diff, and prepares the PR
 once `goal.py done` passes. Push, merge, deploy and publish require explicit founder authorization.
-Prepared reports documentary completeness and always returns `authorized` false. Design, reasons and accepted risks are in
+Launch reads committed state and local evidence without running tests or changing project state.
+Its cleanliness check disables Git clean/process drivers, while ordinary DONE retains Git
+conversions, so their cleanliness results can differ. Prepared reports documentary completeness
+and always returns `authorized` false. Design, reasons and accepted risks are in
 [methodology.md](docs/architecture/methodology.md).
 
 ## Components
@@ -75,8 +78,11 @@ From a fresh clone, with Python 3.10+ and Git, verify source without changing ha
 python3 install/skills/execution-methodology/scripts/goal.py portfolio "$PWD"
 ```
 
-Append other trusted checkout roots as separate arguments. Portfolio reads committed plans and
-local tags. It runs no project commands. Unavailable inputs remain visible and exit 1.
+Append other trusted checkout roots as separate arguments. Portfolio verifies each is a checkout
+root with a readable HEAD and valid committed plans, and rejects legacy checkouts independently.
+It resolves only local `refs/tags/goal/<id>/*` through `git for-each-ref`, so lookalike branches
+cannot grant approval or hide milestones. Approval must be an ancestor of HEAD. It runs no
+project commands or network requests. Unavailable inputs remain visible and exit 1.
 
 After authorized local rollout and reconciliation of installed edits, install once per harness home.
 
@@ -84,10 +90,12 @@ After authorized local rollout and reconciliation of installed edits, install on
 (cd install && ./install.sh && ./verify.sh --installed-only)
 ```
 
-Shared-home changes affect all projects using them. Follow the [factory runbook](docs/runbooks/factory.md)
-for guard installation and verification per checkout, shared lock examples, deferral exits and
-first-launch JSON. The runbook works from source before installation. Installation options and
-rollback are in [install/README.md](install/README.md).
+Shared-home changes affect all projects using them. Adoption is a separate operation with
+installed parity, refreshed sessions and guard and workflow checks per checkout. Blocked projects
+continue their existing workflow. Follow the [factory runbook](docs/runbooks/factory.md) for
+these checks and first-launch JSON. Heavy checks share one stable absolute lock file in a
+trusted private directory outside checkouts and Git metadata. The runbook works from source
+before installation. Installation options and rollback are in [install/README.md](install/README.md).
 
 ## Working in this repository
 

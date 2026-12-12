@@ -2,7 +2,7 @@
 summary: The three Claude agent files the skill ships (builder, reviewer, scout), what each guards against, the evidence and source behind every adopted line, and what was left out and where it lives instead. The lines come from a persona council held on 2026-10-09: four experts (each harness's vendor guidance, open-source practice, prompt craft) and an adversarial synthesis. The council record stays on the founder's machine; this page is its public part.
 read-when: Changing a line of an agent file, or asking why a persona says what it says
 covers: [install/skills/execution-methodology/agents/**]
-last-verified: 2026-10-16
+last-verified: 2026-12-12
 ---
 
 # Personas
@@ -12,8 +12,9 @@ The agent files are [builder.md](../../install/skills/execution-methodology/agen
 [scout.md](../../install/skills/execution-methodology/agents/scout.md). Each body has `## MUST`,
 `## SHOULD`, `## AVOID` and `## REPORT`, one behaviour per line, within a word ceiling that
 `test_rules.py` asserts (400, 350, 200). Each has a Codex twin, `agents/<name>.toml`, whose `developer_instructions` is the same body byte
-for byte (asserted by the install tests). Model and effort agree with
-[roles.md](../../install/skills/execution-methodology/references/roles.md); the decision is
+for byte (asserted by the install tests). The install tests also check exact model, effort and
+sandbox fields. `test_rules.py` checks the reviewer pins against `goal.py` and
+[roles.md](../../install/skills/execution-methodology/references/roles.md). The decision is
 [D30](../decisions/decisions.md#d30--methodology-v71-context-roles-and-planning-documents-s-2).
 
 The council ranked its sources: the methodology's own enforced rules and measurements first, then
@@ -29,9 +30,10 @@ write set and tests.
   written to the test's inputs instead of the behaviour, tests edited to pass, success claimed
   without the gate's own output, speculative abstraction and adjacent clean-ups, and work started
   from a summary instead of the files.
-- **reviewer** (`tools: Read, Grep, Glob`, `claude-opus-5-5`, `effort: high`): a review that trusts the
-  builder's report, style noise, findings about code the diff did not touch, a finding with no
-  scenario, self-filtering that hides defects, and a reviewer that edits or runs tests.
+- **reviewer** uses `claude-opus-5-5` at `high` when Codex is chief, or `gpt-6-astra` at
+  `medium` when Claude is chief. Claude declares `tools: Read, Grep, Glob`, Codex declares
+  `sandbox_mode = "read-only"`. The body guards against trusting the builder's report, style
+  noise, findings outside the diff, findings without scenarios, self-filtering and running tests.
 - **scout** (`tools: Read, Grep, Glob`, `claude-haiku-5-5`, `maxTurns: 20`): reconnaissance that drifts into
   judging, pasting code or proposing work, and paths named without being opened.
 
@@ -95,8 +97,13 @@ function, [arXiv 2605.10039](https://arxiv.org/abs/2605.10039)); no "be thorough
 - `permissionMode: dontAsk` is ignored under bypass, accept-edits or auto mode; it matters only
   for a default-mode chief.
 - `CLAUDE_CODE_EFFORT_LEVEL` overrides `effort`, so no session exports it.
-- `codex exec` reads no agent file, so `goal.py review` sends the reviewer body ahead of the packet
-  and passes the model and effort itself, in both directions ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
+- `goal.py review` sends the reviewer body ahead of the packet and passes exact model and effort
+  in both directions ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
+  Codex runs with `-s read-only --ignore-user-config --ignore-rules`. Claude runs with
+  `--tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --no-session-persistence`.
+  A read-only sandbox can still execute commands, so the body separately forbids tests and gates.
+  The wrapper requires a verdict line and writes the reviewer identity. DONE checks the pinned
+  model/effort line, reviewed ancestry and blocking closures, without authenticating provider identity.
 - No persona is the chief. The skill runs in the root session only (D31): a Claude Code subagent
   has no Agent tool, so it could not dispatch builders or reviewers, and in either harness an
   orchestrating agent above the builders is not a shape this methodology has.

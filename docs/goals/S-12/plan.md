@@ -68,7 +68,7 @@ against the exact disposable candidate. Check both harness homes and retain all
 existing assertions, migration proofs, labelled review fixtures and rollback checks.
 No authenticated provider, production credentials, network or real deployments.
 
-### [ ] T5 — Refactor the product and publish the local workflow in source
+### [x] T5 — Refactor the product and publish the local workflow in source
 writes: README.md, AGENTS.md, docs/README.md, docs/product/prd.md, docs/product/features/portfolio.md, docs/product/features/release-preparation.md, docs/architecture/methodology.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/personas.md, docs/architecture/repository-standard.md
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, docs/goals/S-12/design.md#rollout-and-weekly-improvement, docs/product/prd.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, docs/architecture/personas.md#what-each-file-guards-against, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py, install/skills/execution-methodology/scripts/docs.py, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/gate.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
@@ -157,6 +157,12 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T5: reopen the documentation pass and include the personas and
   repository standard pages. Recheck the four freshness warnings after the review
   fixes without changing protected files or the freshness rules (default).
+- 2026-12-12 M1: the founder closed row 8 by exception for this milestone only.
+  Retain the original GPT-6.3 Astra high review and its six verified fixes.
+  No second review. Keep the standard checker and report its actual result separately.
+- 2026-12-12 T5 R7: the chief identified outdated guidance in the four freshness
+  warnings after review. Check both reviewer assignments against the executable
+  settings in a regression test and verify freshness at the committed revision (default).
 
 ## Parked
 

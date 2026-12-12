@@ -2,7 +2,7 @@
 summary: How this repository applies the rules the skill's `references/repository.md` sets for every repository: where each kind of file belongs, from the contract and `install/` to the product, architecture, decision, runbook, goal and archive pages and the generated pointer files. Which pages are dated records, `docs/agents/lessons.md` among them where one exists, and which state only what is true now. What enforces the standard in `install/verify.sh`: `docs.py links`, the dangling-name check, `docs.py lint` and the always-loaded size ceiling. The product minimum is in the reference.
 read-when: Adding, moving or removing a file, or deciding where something belongs
 covers: [docs/**]
-last-verified: 2026-10-20
+last-verified: 2026-12-12
 ---
 
 # Repository standard
@@ -59,13 +59,24 @@ components as rationale.
 `docs/goals/modules.json` states the current map. Every other page states what is true now; history
 stays in git and its tags.
 
-**Enforcement** is in `install/verify.sh`, not a validator script: the link check `docs.py links`
-(every relative link in `AGENTS.md`, `README.md` and `docs/` resolves, anchors included, and each
-`AGENTS.md` has its `CLAUDE.md` twin), `docs.py lint` (every page but the index and `docs/goals/**`
-carries the four frontmatter keys, the index table is the generated one, and `docs.py pointers
---check` finds no pointer file a regeneration would change) and the dangling-name check (no file
-outside the records names a deleted component). `docs.py stale` lists the pages whose covered paths
-were committed after their `last-verified` day as a warning that never fails the gate. The size
+Private root lists, launch evidence and review output stay in ignored `.runs/`, outside generated
+navigation. Source verification precedes adoption. Shared installed parity and each checkout's
+compatibility, guards and workflow checks are separate operations in the
+[factory runbook](../runbooks/factory.md).
+
+**Enforcement** is in `install/verify.sh`. The link check `docs.py links` checks that
+every relative link in `AGENTS.md`, `README.md` and `docs/` resolves, anchors included, and each
+`AGENTS.md` has its `CLAUDE.md` twin. `docs.py lint` checks the four frontmatter keys on pages
+other than the index, goals and agent files, the generated index table and `docs.py pointers
+--check`. The dangling-name check rejects retired names outside its documented exclusions.
+
+`docs.py stale` uses committed covered paths only. A later day than `last-verified` is stale.
+On the same day, a covered commit is stale only when its committer timestamp is later than the
+page's own last commit. README uses the first covers comment outside a fence and compares
+committer timestamps directly with its own last commit. Uncommitted changes do not count.
+Recheck freshness at integrated HEAD after committing the verified pages. Empty covers opt out.
+`docs.py stale` exits 1 for findings, which `verify.sh` reports as a warning without failing.
+Tracked generated files count when covered, ignored private evidence does not. The size
 test caps `AGENTS.md`, `install/global.md` and the skill's `SKILL.md` at 200 lines each and 1,350
 words together. Review checks the layout itself.
 

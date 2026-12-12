@@ -185,6 +185,15 @@ class Frontmatter(unittest.TestCase):
                 self.assertIn(f"when {chief.capitalize()} is chief", row.split(f"`{model}`", 1)[1].split("|")[0])
                 self.assertIn(f"`{effort}`", row)
 
+    def test_personas_pairs_each_reviewer_with_its_effort(self):
+        sys.path.insert(0, str(SKILL / "scripts"))
+        import goal
+        guide = flat(REPO / "docs" / "architecture" / "personas.md")
+        assignments = re.findall(r"`([\w.-]+)` at `(\w+)` when (\w+) is chief", guide)
+        for chief, (_, model, effort) in goal.REVIEWERS.items():
+            with self.subTest(chief=chief):
+                self.assertIn((model, effort, chief.capitalize()), assignments)
+
     def test_the_reviewer_and_the_scout_are_read_only(self):
         for path in (REVIEWER, SCOUT):
             with self.subTest(file=path.name):
