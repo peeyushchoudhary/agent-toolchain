@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="344" viewBox="0 0 1040 344" role="img" aria-labelledby="title desc">
+<title id="title">Sharing one heavy check slot</title>
+<desc id="desc">Project A runs a heavy check. Project B defers with exit 3 and runs focused tests. After A finishes, B retries its heavy check and passes. The spacing represents event order. Elapsed time is illustrative.</desc>
+<rect x="0" y="0" width="1040" height="344" rx="18" fill="#102539" />
+<text x="32" y="47" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="700" text-anchor="start" letter-spacing="0" fill="#f6f9fb">One laptop, two projects</text>
+<text x="1004" y="43" font-family="Menlo, Consolas, monospace" font-size="16" font-weight="600" text-anchor="end" letter-spacing="1.5" fill="#aec6d2">ILLUSTRATED SEQUENCE</text>
+<path d="M32 71H1007M32 256H1007" fill="none" stroke="#365269" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="33" y="106" width="37" height="38" rx="10" fill="#29475f" />
+<text x="51" y="132" font-family="Menlo, Consolas, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#fff6df">A</text>
+<text x="86" y="132" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Project A</text>
+<path d="M217 125H1006" fill="none" stroke="#496178" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 7"/>
+<rect x="33" y="188" width="37" height="38" rx="10" fill="#29475f" />
+<text x="51" y="214" font-family="Menlo, Consolas, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#fff6df">B</text>
+<text x="86" y="214" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Project B</text>
+<path d="M217 207H1006" fill="none" stroke="#496178" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 7"/>
+<path d="M680 88V236" fill="none" stroke="#59748a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path d="M652 125h14q14 0 14 14v54q0 14 14 14h11m-7-7 7 7-7 7" fill="none" stroke="#85e1c6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="217" y="100" width="434" height="50" rx="10" fill="#173e40" stroke="#85e1c6" stroke-width="1.8"/>
+<circle cx="240" cy="125" r="11" fill="#85e1c6" />
+<path d="M234 125l4 4 8-9" fill="none" stroke="#102539" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<text x="260" y="132" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Heavy check</text>
+<text x="630" y="131" font-family="Menlo, Consolas, monospace" font-size="15" font-weight="600" text-anchor="end" letter-spacing="1.2" fill="#85e1c6">PASSED</text>
+<rect x="249" y="182" width="151" height="50" rx="10" fill="#422e25" stroke="#ffb363" stroke-width="1.8"/>
+<path d="M266 201v12m6-12v12" fill="none" stroke="#ffb363" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+<text x="292" y="214" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Deferred</text>
+<path d="M400 207h18m-6-6 6 6-6 6" fill="none" stroke="#82a5ba" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="425" y="182" width="221" height="50" rx="10" fill="#173b59" stroke="#94c9ff" stroke-width="1.8"/>
+<circle cx="448" cy="207" r="11" fill="#94c9ff" />
+<path d="M442 207l4 4 8-9" fill="none" stroke="#102539" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<text x="468" y="214" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Focused tests</text>
+<rect x="710" y="182" width="295" height="50" rx="10" fill="#173e40" stroke="#85e1c6" stroke-width="1.8"/>
+<circle cx="733" cy="207" r="11" fill="#85e1c6" />
+<path d="M727 207l4 4 8-9" fill="none" stroke="#102539" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<text x="753" y="214" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Retry heavy check</text>
+<rect x="32" y="277" width="190" height="43" rx="8" fill="#1f4250" />
+<text x="127" y="304" font-family="Menlo, Consolas, monospace" font-size="16" font-weight="700" text-anchor="middle" letter-spacing="0.65" fill="#85e1c6">SHARED LOCK</text>
+<text x="245" y="305" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="500" text-anchor="start" letter-spacing="0" fill="#f6f9fb">Only heavy checks take turns. B retries after A finishes.</text>
+</svg>
