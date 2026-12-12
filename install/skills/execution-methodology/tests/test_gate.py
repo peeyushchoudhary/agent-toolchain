@@ -940,6 +940,118 @@ class CoverageTest(GateCase):
                                              "no per-suite counts in full gate: take that receipt again")
 
 
+class HeavyGateTest(GateCase):
+    def test_heavy_gate_defers_across_repositories(self):
+        other = Repo()
+        self.addCleanup(other.cleanup)
+        private = tempfile.TemporaryDirectory(prefix="gate-lock-")
+        self.addCleanup(private.cleanup)
+        lock = Path(private.name) / "heavy.lock"
+        locked = ["--heavy-lock", str(lock)]
+        for repo in (self.repo, other):
+            repo.write("docs/goals/modules.json", json.dumps({"modules": {
+                "a": {"paths": ["src/**"], "test": EMIT},
+                "b": {"paths": ["tests/**"], "test": EMIT}}}))
+            repo.commit("heavy gate fixture")
+        self.assertGate(self.repo.gate("receipt", "--goal", "F-9", "--cmd", EMIT, *locked), "PASS")
+        self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
+        inode = lock.stat().st_ino
+        lock.write_text("stable lock contents")
+        self.assertGate(self.repo.gate("receipt", "--goal", "F-9", "--modules", "all", *locked,
+                                       GATE_FIXTURE_MODE="crash"), "FAIL")
+        # Keep a failed full run with a reference, so deferral must not spend a recovery attempt.
+        self.assertGate(self.repo.gate("receipt", "--goal", "F-9", "--cmd", FULL,
+                                       "--junit", ".runs/junit/full.xml"), "PASS")
+        self.repo.write(".runs/flake", "x")
+        self.assertGate(self.repo.gate("receipt", "--goal", "F-9", "--cmd", FULL,
+                                       "--junit", ".runs/junit/full.xml"), "FAIL")
+
+        def evidence(repo):
+            return {str(p.relative_to(repo.dir)): (p.read_bytes(), p.stat().st_mtime_ns)
+                    for p in repo.path(".runs").rglob("*") if p.is_file()}
+
+        # Each holder waits for an explicit marker; no scheduling delay establishes contention.
+        holder = shlex.join([sys.executable, "-c", """import pathlib, time
+ready = pathlib.Path('.runs/ready')
+release = pathlib.Path('.runs/release')
+ready.write_text('ready')
+end = time.monotonic() + 30
+while not release.exists():
+    if time.monotonic() > end:
+        raise SystemExit('release marker timed out')
+    time.sleep(0.01)
+"""])
+        for selection, mode, verdict in ((["--cmd", holder + " && " + EMIT], "ok", "PASS"),
+                                          (["--modules", "all"], "crash", "FAIL")):
+            other.path(".runs/ready").unlink(missing_ok=True)
+            other.path(".runs/release").unlink(missing_ok=True)
+            other.write("docs/goals/modules.json", json.dumps({"modules": {
+                "a": {"paths": ["src/**"], "test": holder + " && " + EMIT},
+                "b": {"paths": ["tests/**"], "test": EMIT}}}))
+            other.commit("holder fixture")
+            with subprocess.Popen([sys.executable, str(GATE), "check", "--goal", "F-9",
+                                   *selection, *locked], cwd=other.dir, env=env(GATE_FIXTURE_MODE=mode),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                try:
+                    end = time.monotonic() + 10
+                    while not other.path(".runs/ready").exists() and proc.poll() is None and time.monotonic() < end:
+                        time.sleep(0.01)
+                    self.assertTrue(other.path(".runs/ready").exists(), "holder never reached its marker")
+                    before = evidence(self.repo)
+                    attempts = [(action, ["--cmd", EMIT]) for action in ("baseline", "check", "receipt")]
+                    attempts += [(action, ["--modules", "all"]) for action in ("check", "receipt")]
+                    attempts += [("receipt", ["--cmd", FULL, "--rerun-failed", BOTH, "--cause", "fixture",
+                                               "--junit", ".runs/junit/sub.xml"])]
+                    for action, options in attempts:
+                        res = self.repo.gate(action, "--goal", "F-9", *options, *locked)
+                        self.assertEqual((res.returncode, res.stdout, res.stderr), (3, "gate: DEFERRED\n", ""))
+                        self.assertEqual(evidence(self.repo), before)
+                    self.assertGate(self.check(), "PASS")  # ordinary work proceeds across repositories
+                    self.assertGate(other.gate("check", "--goal", "F-9", "--cmd", EMIT), "PASS")
+                    self.assertIsNone(proc.poll())
+                finally:
+                    other.write(".runs/release", "release")
+                    out, err = proc.communicate(timeout=10)
+                self.assertEqual(proc.returncode, 0 if verdict == "PASS" else 1, out + err)
+                self.assertIn("gate: " + verdict, out)
+            # A failed child and a successful child both release the same stable file.
+            self.assertGate(self.repo.gate("check", "--goal", "F-9", "--cmd", EMIT, *locked), "PASS")
+            self.assertEqual((lock.stat().st_ino, lock.read_text()), (inode, "stable lock contents"))
+
+        res = self.repo.gate("receipt", "--goal", "F-9", "--modules", "all", *locked)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("module a: retry after a failure", res.stdout)
+        res = self.repo.gate("receipt", "--goal", "F-9", "--modules", "all", *locked)
+        self.assertIn("module a: PASS on this tree (kept)", res.stdout)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        res = self.repo.gate("receipt", "--goal", "F-9", "--cmd", FULL, "--rerun-failed", BOTH,
+                             "--cause", "fixture", "--junit", ".runs/junit/sub.xml", *locked)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("attempt 1 of 3 PASS", res.stdout)
+        res = self.repo.gate("baseline", "--goal", "F-9", "--cmd", EMIT, *locked, GATE_FIXTURE_MODE="base")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertGate(self.repo.gate("check", "--goal", "F-9", "--cmd", EMIT, *locked,
+                                       GATE_FIXTURE_MODE="base"), "PASS", "(baseline 1)")
+
+        link = Path(private.name) / "link"
+        link.symlink_to(lock)
+        fifo = Path(private.name) / "fifo"
+        os.mkfifo(fifo)
+        missing = Path(private.name) / "missing" / "lock"
+        before = evidence(self.repo)
+        for path in ("relative.lock", private.name, str(link), str(fifo), str(missing),
+                     str(self.repo.path(".runs/inside.lock"))):
+            with self.subTest(path=path):
+                res = self.repo.gate("check", "--goal", "F-9", "--cmd", EMIT, "--heavy-lock", path)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("gate.py:", res.stderr)
+                self.assertEqual(res.stdout, "")
+                self.assertEqual(evidence(self.repo), before)
+        with mock.patch.dict(sys.modules, {"fcntl": None}), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(gate.main(["check", "--cmd", EMIT, *locked]), 2)
+        self.assertIn("POSIX flock", err.getvalue())
+
+
 class GateEnvTest(GateCase):
     def setUp(self):
         super().setUp()

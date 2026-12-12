@@ -21,7 +21,7 @@ into a founder home is in scope.
 
 ## Tasks
 
-### [ ] T1 — Coordinate heavy gates across projects
+### [x] T1 — Coordinate heavy gates across projects
 writes: install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 tests-may-change: install/skills/execution-methodology/tests/test_gate.py
@@ -118,6 +118,10 @@ guard changes, product identifiers or launch calendars.
   it out across local projects and improve it from weekly observations (founder).
   AC6 and T5 now cover that procedure. Local adoption follows source verification
   as a distinct operation. No up-front experiment or new service is required.
+
+- 2026-12-12 T1: Wrap gate dispatch in one descriptor lifetime so recovery and module evidence share admission. (default).
+- 2026-12-12 T1: Reject paths inside a checkout to keep lock state out of the work and evidence. (default).
+- 2026-12-12 T1: Use a temporary local queue while older worktrees lack the lock. Record wait separately from runtime (default).
 
 ## Parked
 
