@@ -941,6 +941,16 @@ class CoverageTest(GateCase):
 
 
 class HeavyGateTest(GateCase):
+    def test_rejects_git_metadata_lock_without_creating_it(self):
+        for name in (".git/index.lock", ".git/objects/shared.lock"):
+            with self.subTest(path=name):
+                lock = self.repo.path(name)
+                res = self.repo.gate("check", "--goal", "F-9", "--cmd", EMIT, "--heavy-lock", str(lock))
+                self.assertFalse(lock.exists())
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("outside checkouts", res.stderr)
+                self.assertFalse(self.repo.path(".runs").exists())
+
     def test_heavy_gate_defers_across_repositories(self):
         other = Repo()
         self.addCleanup(other.cleanup)

@@ -829,7 +829,9 @@ def main(argv=None):
                 path = Path(args.heavy_lock)
                 if not path.is_absolute():
                     raise RuntimeError("--heavy-lock must be an absolute path")
-                if git(path.parent, "rev-parse", "--show-toplevel", check=False):
+                # --show-toplevel fails inside Git's own metadata, where a persistent
+                # lock could prevent future index or ref updates.
+                if git(path.parent, "rev-parse", "--git-dir", check=False):
                     raise RuntimeError("--heavy-lock must be outside checkouts")
                 fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
                 stack.callback(os.close, fd)

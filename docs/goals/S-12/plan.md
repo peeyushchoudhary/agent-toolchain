@@ -140,6 +140,8 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T5: Verify shared source once and use installed-only parity after authorized installation, then verify the selected installed path per checkout (default).
 - 2026-12-12 T5: Consolidate decision links to keep the always-loaded files within their existing word limit (default).
 
+- 2026-12-12 T1 R6: Check the parent for a Git directory so a persistent lock cannot occupy an index lock path (default).
+
 ## Parked
 
 - Shared reviewer policy, model benchmarking, generalized sandboxing, real
