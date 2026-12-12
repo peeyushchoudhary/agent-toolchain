@@ -378,7 +378,7 @@ def migration_lines(ctx, tree):
     return out + ["Migration proof gaps:", *(migration_gaps(ctx, tree) or ["none"])]
 
 def rev_ok(root, rev):
-    return bool(git(root, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}", check=False))
+    return bool(rev and git(root, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}", check=False))
 
 def changes(root, parent, commit):
     """[(status, path)] for one commit (a root commit diffs against the empty tree)."""
@@ -909,6 +909,15 @@ def launch_gaps(ctx, mid, head, tree):
     gaps += [key for key in strings if not isinstance(record.get(key), str) or not record[key].strip()]
     return list(dict.fromkeys(gaps))
 
+def factory_tags(root, gid, env=None):
+    """Resolve only real tag refs. Revision parsing also tries lookalike branch names."""
+    prefix = f"refs/tags/goal/{gid}/"
+    refs = git_try(root, "for-each-ref", "--format=%(refname) %(objectname)", prefix,
+                   env=env, text=True, errors="surrogateescape")
+    if refs.returncode:
+        raise PlanError("unreadable local tags")
+    return dict(line[len(prefix):].split(" ", 1) for line in refs.stdout.split("\n") if line.startswith(prefix))
+
 def valid_committed_plan(plan):
     """Validate the parsed plan without consulting a possibly different working copy."""
     touches = plan["meta"].get("touches")
@@ -941,13 +950,14 @@ def cmd_launch(a):
         if (plan["meta"].get("goal") != a.goal or a.milestone not in plan["milestones"]
                 or not valid_committed_plan(plan)):
             raise PlanError("malformed plan")
+        tags = factory_tags(root, a.goal)
         ctx = argparse.Namespace(root=root, plan_rel=rel, plan=plan, goal=a.goal, runs=root / ".runs" / a.goal,
-                                 read_only=True, tag=lambda name: f"refs/tags/goal/{a.goal}/{name}",
+                                 read_only=True, tag=tags.get,
                                  plan_at=lambda rev: parse_plan(file_at(root, rev, rel) or ""))
         tree = git(root, "rev-parse", f"{head}^{{tree}}")
         gaps = launch_gaps(ctx, a.milestone, head, tree)
         rows, assessed_tree = done_rows(ctx, a.milestone)
-        approved = git(root, "rev-parse", "-q", "--verify", f"{ctx.tag('approved')}^{{commit}}", check=False)
+        approved = tags.get("approved")
         if not approved or git_try(root, "merge-base", "--is-ancestor", approved, head).returncode:
             gaps.append("approval")
         parked = [t["id"] for t in plan["tasks"].values() if t["state"] == "!"]
@@ -1084,13 +1094,12 @@ def cmd_portfolio(a):
                         or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", m) for m in plan["milestones"])
                         or not valid_committed_plan(plan)):
                     raise PlanError("malformed plan")
-                mid = next((m for m in plan["milestones"]
-                            if not read_git(root, "rev-parse", "-q", "--verify",
-                                            f"refs/tags/goal/{gid}/{m}^{{commit}}", check=False)), None)
+                tags = factory_tags(root, gid, read_env)
+                mid = next((m for m in plan["milestones"] if m not in tags or not read_git(
+                    root, "rev-parse", "-q", "--verify", f"{tags[m]}^{{commit}}", check=False)), None)
                 if mid is None:
                     continue
-                ref = f"refs/tags/goal/{gid}/approved"
-                approved = read_git(root, "rev-parse", "-q", "--verify", ref, check=False)
+                approved = tags.get("approved")
                 approval = ("absent" if not approved else "divergent" if git_try(
                     root, "merge-base", "--is-ancestor", approved, head, env=read_env).returncode else "valid")
                 ready, _blocked = ready_tasks(plan, mid)

@@ -148,6 +148,8 @@ guard changes, product identifiers or launch calendars.
 
 - 2026-12-12 T2 R5: Share committed touch validation between launch and portfolio without consulting dirty plans (default).
 
+- 2026-12-12 T3 R2: Read the goal tag namespace directly for the two factory commands so branch fallback cannot grant approval or hide milestones (default).
+
 ## Parked
 
 - Shared reviewer policy, model benchmarking, generalized sandboxing, real

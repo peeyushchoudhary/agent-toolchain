@@ -696,6 +696,39 @@ class ModuleRowTest(RepoCase):
                       self.repo.read(".runs/F-9/packet.md"))
 
 class DoneTest(RepoCase):
+    def test_factory_requires_exact_tag_refs(self):
+        repo = self.repo
+        repo.close()
+        approval = "goal/F-9/approved"
+        original = repo.git("rev-parse", approval)
+        head = repo.git("rev-parse", "HEAD")
+        record = {"version": 1, "goal": "F-9", "milestone": "M1", "head": head, "tree": repo.tree(),
+                  "mode": "first", "risk": "ordinary",
+                  **{key: "fixture" for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover")}}
+        repo.write(".runs/F-9/launch-M1.json", json.dumps(record))
+        repo.git("tag", "-d", approval)
+        repo.git("branch", "refs/tags/" + approval, original)
+        repo.git("branch", "refs/tags/goal/F-9/M1", head)
+        def portfolio():
+            res = repo.goal("portfolio", ".")
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            return json.loads(res.stdout)[0]["goals"][0]
+
+        launch = ("launch", "--goal", "F-9", "--milestone", "M1")
+        res = repo.goal(*launch)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("approval", json.loads(res.stdout)["gaps"])
+        entry = portfolio()
+        self.assertEqual((entry["milestone"], entry["approval"], entry["action"]), ("M1", "absent", "approve"))
+
+        repo.git("tag", "-a", approval, original, "-m", "annotated approval")
+        self.assertEqual(portfolio()["approval"], "valid")
+        res = repo.goal(*launch)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(json.loads(res.stdout)["status"], "prepared")
+        repo.git("tag", "-a", "goal/F-9/M1", head, "-m", "closed")
+        self.assertEqual(portfolio()["milestone"], "M2")
+
     def test_launch_separates_done_from_prepared(self):
         self.repo.close()
         before = self.repo.goal("done", "--goal", "F-9", "--milestone", "M1")
