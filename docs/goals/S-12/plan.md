@@ -44,7 +44,7 @@ parked and unknown dependencies, tagged milestones and legacy checkout. Assert
 approval independently of action, including absent approval with a bad dependency. Check output
 ordering and absence of checkout paths. No discovery, state writes or gate execution.
 
-### [ ] T3 — Check release evidence against an exact candidate
+### [x] T3 — Check release evidence against an exact candidate
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py
@@ -126,6 +126,10 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T2: Share ready_tasks(plan, mid) with next and resume. Sort goals by committed path inside each slot (default).
 - 2026-12-12 T2: Require simple identifiers matching goal directories so invalid input cannot expose paths or prose (default).
 - 2026-12-12 T2: Filter inherited Git overrides and disable transports and lazy fetching for local portfolio reads (default).
+
+- 2026-12-12 T3: Use stable field and reason names for gaps so the output never echoes private record values (default).
+- 2026-12-12 T3: Open each record path component without following symlinks. Reject nonregular records and invalid JSON (default).
+- 2026-12-12 T3: Read the committed plan with explicit tag references. Limit Git side effects in the launch process and restore its environment (default).
 
 ## Parked
 

@@ -662,6 +662,223 @@ class ModuleRowTest(RepoCase):
                       self.repo.read(".runs/F-9/packet.md"))
 
 class DoneTest(RepoCase):
+    def test_launch_separates_done_from_prepared(self):
+        self.repo.close()
+        before = self.repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+        self.assertEqual(before.returncode, 0, before.stdout + before.stderr)
+        head, tree = self.repo.git("rev-parse", "HEAD"), self.repo.tree()
+        record = ".runs/F-9/launch-M1.json"
+        reference = "LOCAL-EVIDENCE-REFERENCE"
+        evidence = {"version": 1, "goal": "F-9", "milestone": "M1", "head": head, "tree": tree,
+                    "mode": "first", "risk": "ordinary",
+                    **{key: reference for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover")}}
+
+        def launch(repo=self.repo, mid="M1", code=1, **extra):
+            res = repo.goal("launch", "--goal", "F-9", "--milestone", mid, **extra)
+            self.assertEqual((res.returncode, res.stderr), (code, ""), res.stdout + res.stderr)
+            data = json.loads(res.stdout)
+            self.assertEqual(set(data), {"goal", "milestone", "head", "tree", "failed_rows", "parked",
+                                         "gaps", "status", "authorized"})
+            self.assertEqual((data["goal"], data["milestone"]), ("F-9", mid))
+            self.assertEqual(data["head"], repo.git("rev-parse", "HEAD"))
+            self.assertEqual(data["tree"], repo.tree())
+            self.assertEqual(data["status"], "prepared" if code == 0 else "incomplete")
+            self.assertIs(data["authorized"], False)
+            for private in (reference, str(repo.dir), FULL, E2E):
+                self.assertNotIn(private, res.stdout + res.stderr)
+            return data
+
+        self.assertIn("evidence", launch()["gaps"])
+        self.repo.write(record, json.dumps(evidence))
+        snapshot = {p: p.read_bytes() for p in self.repo.path(".runs").rglob("*") if p.is_file()}
+        index = self.repo.path(".git/index").read_bytes()
+        data = launch(code=0)
+        self.assertEqual((data["failed_rows"], data["parked"], data["gaps"]), ([], [], []))
+        self.assertEqual({p: p.read_bytes() for p in snapshot}, snapshot)
+        self.assertEqual(self.repo.path(".git/index").read_bytes(), index)
+        self.assertEqual(set(p for p in self.repo.path(".runs").rglob("*") if p.is_file()), set(snapshot))
+        after = self.repo.goal("done", "--goal", "F-9", "--milestone", "M1")
+        self.assertEqual((after.returncode, after.stdout, after.stderr),
+                         (before.returncode, before.stdout, before.stderr))
+
+        for mode in ("first", "update"):
+            self.repo.write(record, json.dumps({**evidence, "mode": mode, "previous": reference}))
+            self.assertEqual(launch(code=0)["gaps"], [])
+        for key, value in (("version", True), ("version", 2), ("goal", "F-8"), ("milestone", "M2"),
+                           ("head", head[:10]), ("head", "0" * 40), ("tree", "0" * 40),
+                           ("mode", "other"), ("risk", "other"), ("previous", " "), ("rehearsal", 1)):
+            with self.subTest(field=key, value=value):
+                self.repo.write(record, json.dumps({**evidence, key: value}))
+                self.assertIn(key, launch()["gaps"])
+        for key in evidence:
+            with self.subTest(missing=key):
+                self.repo.write(record, json.dumps({k: v for k, v in evidence.items() if k != key}))
+                self.assertIn(key, launch()["gaps"])
+        for key in ("target", "journey", "smoke", "observe", "stop", "contain", "recover"):
+            for value in (" ", None, [reference]):
+                with self.subTest(field=key, value=value):
+                    self.repo.write(record, json.dumps({**evidence, key: value}))
+                    self.assertIn(key, launch()["gaps"])
+        for raw in ("{broken", "[]", "null", "[" * 2000 + "]" * 2000,
+                    json.dumps({**evidence, "unknown": reference}),
+                    json.dumps(evidence)[:-1] + ', "mode": "first"}'):
+            with self.subTest(malformed=raw):
+                self.repo.write(record, raw)
+                self.assertTrue(launch()["gaps"])
+        self.repo.path(record).write_bytes(b"\xff")
+        self.assertIn("evidence", launch()["gaps"])
+        for patch, gap in (({"mode": "update"}, "previous"), ({"risk": "elevated"}, "rehearsal")):
+            self.repo.write(record, json.dumps({**evidence, **patch}))
+            self.assertIn(gap, launch()["gaps"])
+            self.repo.write(record, json.dumps({**evidence, **patch, gap: reference}))
+            launch(code=0)
+
+        # Ref names cannot impersonate the approval tag, even when both exist.
+        approved = self.repo.git("rev-parse", "refs/tags/goal/F-9/approved")
+        side = self.repo.git("commit-tree", "HEAD^{tree}", "-m", "unrelated approval")
+        self.repo.git("branch", "goal/F-9/approved", side)
+        self.repo.write(record, json.dumps(evidence))
+        launch(code=0)
+        self.repo.git("tag", "-d", "goal/F-9/approved")
+        self.assertIn("approval", launch()["gaps"])
+        self.repo.git("tag", "goal/F-9/approved", side)
+        self.assertIn("approval", launch()["gaps"])
+        self.repo.git("tag", "-f", "goal/F-9/approved", approved)
+        self.repo.git("branch", "-D", "goal/F-9/approved")
+        self.repo.git("tag", "goal/F-9/M1")  # an explicit closed milestone can still be assessed
+        launch(code=0)
+
+        # A dirty plan cannot change the committed identity or the risk requirement.
+        self.repo.write(PLAN, "goal: ../../private\nmalformed working plan")
+        self.repo.write(record, json.dumps(evidence))
+        data = launch()
+        self.assertEqual(data["failed_rows"], [2])
+        self.assertEqual(data["gaps"], [])
+        # Restore the exact bytes without resetting the worktree.
+        self.repo.path(PLAN).write_bytes(subprocess.run(
+            ["git", "show", f"HEAD:{PLAN}"], cwd=self.repo.dir, env=env(), capture_output=True, check=True).stdout)
+
+        # Reject every symlink component and non-regular final records without opening a FIFO.
+        for rel in (record, ".runs/F-9", ".runs"):
+            path = self.repo.path(rel)
+            held = path.with_name(path.name + "-held")
+            path.rename(held)
+            path.symlink_to(held, target_is_directory=held.is_dir())
+            try:
+                self.assertIn("evidence", launch()["gaps"])
+            finally:
+                path.unlink()
+                held.rename(path)
+        self.repo.path(record).unlink()
+        os.mkfifo(self.repo.path(record))
+        try:
+            self.assertIn("evidence", launch()["gaps"])
+        finally:
+            self.repo.path(record).unlink()
+        self.repo.path(record).mkdir()
+        self.assertIn("evidence", launch()["gaps"])
+        self.repo.path(record).rmdir()
+        self.repo.write(record, json.dumps(evidence))
+        self.repo.write(".runs/F-9/review.md", reference + "\n")
+        self.assertIn(8, launch()["failed_rows"])
+        self.repo.review("No findings.\n")
+        receipt = receipt_path(self.repo.dir, "F-9", tree, FULL)
+        raw = receipt.read_text()
+        receipt.write_text(json.dumps({**json.loads(raw), "verdict": "FAIL"}))
+        self.assertIn(7, launch()["failed_rows"])
+        receipt.write_text(raw)
+
+        for args in (("launch",), ("launch", "--goal", "F-9"), ("launch", "--milestone", "M1"),
+                     ("launch", "--goal", "../private", "--milestone", "M1"),
+                     ("launch", "--goal", "F-9", "--milestone", "../private"),
+                     ("launch", "--goal", "F-9", "--milestone", "M99"),
+                     ("launch", "--goal", "F-9", "--milestone", "M1", "--plan", PLAN)):
+            res = self.repo.goal(*args)
+            self.assertEqual((res.returncode, res.stdout), (2, ""), res.stdout + res.stderr)
+            self.assertNotIn("private", res.stderr)
+            self.assertNotIn(FULL, res.stderr)
+
+        for touches in ("data", "auth", "external"):
+            with self.subTest(touches=touches):
+                repo = Repo(plan_text().replace("touches: [none]", f"touches: [{touches}]"))
+                self.addCleanup(repo.cleanup)
+                repo.close()
+                fresh = {**evidence, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}
+                repo.write(record, json.dumps(fresh))
+                self.assertIn("rehearsal", launch(repo)["gaps"])
+                repo.write(record, json.dumps({**fresh, "rehearsal": reference}))
+                launch(repo, code=0)
+
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        old = {**evidence, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree(),
+               "mode": "update", "previous": reference}
+        repo.write(record, json.dumps(old))
+        launch(repo, code=0)
+        repo.write("src/b/update.py", "UPDATE = True\n")
+        repo.commit("[T2] update candidate")
+        data = launch(repo)
+        self.assertEqual(data["failed_rows"], [7, 8])
+        self.assertIn("head", data["gaps"])
+        self.assertIn("tree", data["gaps"])
+        for cmd, name in ((FULL, "full_gate"), (E2E, "e2e")):
+            res = repo.receipt(cmd, name)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        repo.review("No findings.\n")
+        repo.write(record, json.dumps({**old, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}))
+        launch(repo, code=0)
+
+        # Even a same-tree HEAD change during assessment prevents prepared.
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        actual = goal.done_rows
+        candidate = repo.git("rev-parse", "HEAD")
+        next_head = repo.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "[T2] same tree")
+
+        def moving_rows(ctx, mid):
+            result = actual(ctx, mid)
+            repo.git("update-ref", "HEAD", next_head)
+            return result
+
+        output, saved_env = io.StringIO(), dict(os.environ)
+        with patch.object(goal.os, "getcwd", return_value=str(repo.dir)), patch.object(
+                goal, "done_rows", side_effect=moving_rows), redirect_stdout(output):
+            code = goal.main(["launch", "--goal", "F-9", "--milestone", "M1"])
+        self.assertEqual(code, 1, output.getvalue())
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["head"], candidate)
+        self.assertEqual(data["failed_rows"], [])
+        self.assertEqual(data["gaps"], ["head_changed"])
+        self.assertIs(data["authorized"], False)
+        self.assertEqual(dict(os.environ), saved_env)
+
+        # DONE accepts a documented parked task; launch exposes it across milestone boundaries.
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        repo.close()
+        repo.tick("T1", "!")
+        repo.edit(PLAN, "## Parked\n", "## Parked\n\n- T1: deferred.\n")
+        repo.commit("F-9: park prior work")
+        for mid, tid in (("M1", None), ("M2", "T3")):
+            if tid:
+                repo.git("tag", "goal/F-9/M1")
+                repo.tick(tid)
+                repo.commit(f"[{tid}] gamma")
+            for cmd, name in ((FULL, "full_gate"), (E2E, "e2e")):
+                res = repo.receipt(cmd, name)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            repo.review("No findings.\n")
+            res = repo.goal("done", "--goal", "F-9", "--milestone", mid)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            fresh = {**evidence, "milestone": mid, "head": repo.git("rev-parse", "HEAD"), "tree": repo.tree()}
+            repo.write(f".runs/F-9/launch-{mid}.json", json.dumps(fresh))
+            data = launch(repo, mid)
+            self.assertEqual(data["failed_rows"], [])
+            self.assertEqual(data["parked"], ["T1"])
+            self.assertIn("parked", data["gaps"])
+
     def test_all_green_prints_done(self):
         self.repo.close()
         code, rows, res = self.done()
