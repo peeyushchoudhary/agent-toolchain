@@ -1,111 +1,207 @@
 # Agentic Factory
 
+Run coding agents across several projects on one laptop, from the first task to the release decision.
+
+[See the demo](#current-state) · [How it works](#architecture) · [Run locally](#run-locally) · [Factory runbook](docs/runbooks/factory.md) · [Documentation](docs/README.md) · [MIT](LICENSE)
+
+![Three miniature production lines on a laptop converge at one inspection station with a manual lever.](.github/images/agentic-factory.webp)
+
 ## Overview
 
-Agentic Factory coordinates local development across projects and prepares first releases.
-A founder and repository chiefs use approved goals, lightweight task worktrees and local checks.
-A read-only portfolio helps select work, participating heavy checks share one slot, and release
-preparation exposes evidence gaps for an exact candidate. The founder authorizes external actions.
-There is no hosted service or CI.
+Agentic Factory shows which tasks are ready across your repositories.
+Keep coding while another project runs expensive checks. You decide when to merge or release.
 
-## Current state
-
-In use for goal execution. Source also ships portfolio selection, optional heavy-gate admission
-and first-release/update preparation. The installed skill remains `execution-methodology` for
-Claude Code and Codex. Existing guards, model pins, reviews, full/E2E checks and migration proofs
-remain required. Source verification and disposable installed rehearsal establish their exercised
-scope. Local rollout and live-provider checks require separate evidence and authorization.
-Work in flight is under [docs/goals/](docs/goals/). The [factory runbook](docs/runbooks/factory.md)
-covers shared-home adoption, per-project verification and weekly improvement.
-
-## Product requirements
-
-| Page | What it holds |
-|---|---|
-| [prd.md](docs/product/prd.md) | Users, jobs, principles, surface and non-goals |
-| [Portfolio](docs/product/features/portfolio.md) | Committed work selection and cooperative heavy checks |
-| [Release preparation](docs/product/features/release-preparation.md) | Candidate evidence and limits of prepared |
-| [measurements.md](docs/product/measurements.md) | The numbers behind the methodology's choices |
-
-## Architecture
-
-```mermaid
-flowchart LR
-    tag["Founder's approval tag"] --> chief["Chief session"]
-    chief --> builders["Builders in worktrees"]
-    builders --> receipts["gate.py receipts"]
-    receipts --> review["Other vendor's review"]
-    review --> done["goal.py done"]
-    done --> authority["Founder authorization"]
-    done --> launch["Local launch preparation"]
-    launch --> authority
-    authority --> merge["PR merge or release action"]
-```
-
-Once the founder tags a goal approved, the chief session hands each task to a builder in its own
-worktree, records gate receipts, has the other vendor review the milestone diff, and prepares the PR
-once `goal.py done` passes. Push, merge, deploy and publish require explicit founder authorization.
-Launch reads committed state and local evidence without running tests or changing project state.
-Its cleanliness check disables Git clean/process drivers, while ordinary DONE retains Git
-conversions, so their cleanliness results can differ. Prepared reports documentary completeness
-and always returns `authorized` false. Design, reasons and accepted risks are in
-[methodology.md](docs/architecture/methodology.md).
-
-## Components
-
-| Component | Responsibility | Entry point | Page |
-|---|---|---|---|
-| `install.sh` | Installs, updates or uninstalls the skill, global file and agent files in both homes, naming any installed file edited in place | `install/install.sh` | [install/README.md](install/README.md) |
-| `verify.sh` | The repository gate; its last line is the verdict | `install/verify.sh` | [install/README.md](install/README.md#the-gate) |
-| `global.md` | The global instruction file both harnesses load | `install/global.md` | [methodology.md](docs/architecture/methodology.md) |
-| The skill | The rules for running a goal, with references loaded on demand | `install/skills/execution-methodology/SKILL.md`, `references/` | [methodology.md](docs/architecture/methodology.md#shape) |
-| `goal.py` | Goal execution, read-only portfolio, launch preparation and migration proof descriptors | `scripts/goal.py` | [methodology.md](docs/architecture/methodology.md#shape) |
-| `gate.py` | Runs gates with optional `--heavy-lock` admission and tree-bound receipts | `scripts/gate.py` | [methodology.md](docs/architecture/methodology.md#shape) |
-| `modmap.py` | Loads the test-module map and picks the modules a task's writes reach | `scripts/modmap.py` | [modules.md](install/skills/execution-methodology/references/modules.md) |
-| `migrations.py` | Validates exact immutable-test substitutions and generates proof descriptors | `scripts/migrations.py` | [test-migrations.md](install/skills/execution-methodology/references/test-migrations.md) |
-| `docs.py` | Page lint, index, pointers, `reads:` ranges, links and the stale warning | `scripts/docs.py` | [repository.md](install/skills/execution-methodology/references/repository.md) |
-| `guard.py` with `git-hooks.sh` | Blocks private facts, secrets and direct default-branch pushes at commit and push | `scripts/guard.py`, `scripts/git-hooks.sh` | [github.md](docs/runbooks/github.md) |
-| The agent files | The builder, reviewer and scout roles for each harness | `agents/` | [roles.md](install/skills/execution-methodology/references/roles.md) |
-
-Paths under `scripts/` and `agents/` are inside `install/skills/execution-methodology/`.
-
-## Run locally
-
-From a fresh clone, with Python 3.10+ and Git, verify source without changing harness homes.
+**Try it from the repository root** with Python 3.10+ and Git. No installation needed.
 
 ```bash
-(cd install && ./install.sh --dry-run && ./verify.sh)
 python3 install/skills/execution-methodology/scripts/goal.py portfolio "$PWD"
 ```
 
-Append other trusted checkout roots as separate arguments. Portfolio verifies each is a checkout
-root with a readable HEAD and valid committed plans, and rejects legacy checkouts independently.
-It resolves only local `refs/tags/goal/<id>/*` through `git for-each-ref`, so lookalike branches
-cannot grant approval or hide milestones. Approval must be an ancestor of HEAD. It runs no
-project commands or network requests. Unavailable inputs remain visible and exit 1.
+You get one slot per checkout root. Add more roots as arguments to compare projects.
+The command reads committed plans and local tags without running project commands or
+making network requests.
 
-After authorized local rollout and reconciliation of installed edits, install once per harness home.
+<details>
+<summary>How to read the portfolio output</summary>
+
+For example, if the first checkout is idle and the second path is invalid, both slots
+appear in input order. The output omits paths and task descriptions.
+
+```json
+[
+  {"slot": 1, "state": "idle", "goals": []},
+  {"slot": 2, "state": "unavailable", "goals": []}
+]
+```
+
+| Result | What to do next |
+|---|---|
+| `ok` | Follow the suggested action for each goal. Resolve blockers, seek approval, build or close. |
+| `idle` | No active milestone is visible. This is normal when all milestones are tagged. |
+| `unavailable` | Check the root, plan and [legacy layout](docs/runbooks/migrate-v5.md). Other slots still report results. Exit 1. |
+
+Approval requires a local goal tag at the current commit or an ancestor.
+Check uncommitted edits and overlapping work before dispatch.
+
+</details>
+
+## Current state
+
+This repository uses Agentic Factory to run [project goals](docs/goals/) locally.
+The `execution-methodology` skill ships for **Claude Code** and **Codex**.
+No hosted CI or background scheduler is required.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/images/shared-checks.svg">
+  <img src=".github/images/shared-checks.gif" alt="A runs a heavy check. B defers, runs focused tests in parallel, then retries its heavy check after A finishes.">
+</picture>
+
+[Static timeline](.github/images/shared-checks.svg) · [Animated example](.github/images/shared-checks.gif) · [Set up the shared lock](docs/runbooks/factory.md#coordination-under-load)
+
+On systems with POSIX `flock`, give participating `gate.py` runs the same `--heavy-lock FILE`.
+Use an absolute path in a private directory outside all checkouts and Git metadata.
+`gate: DEFERRED` (exit 3) means the check never ran. **Retry it when the slot opens.**
+The animation shows event order with illustrative timing.
+
+## Product requirements
+
+| Question | Where to look |
+|---|---|
+| Who is this for, and what belongs in the product? | [Product requirements](docs/product/prd.md) |
+| How do projects share the same machine? | [Portfolio and shared checks](docs/product/features/portfolio.md) |
+| What evidence does a first release or update need? | [Release preparation](docs/product/features/release-preparation.md) |
+| What has actually been measured? | [Measurements and limitations](docs/product/measurements.md) |
+
+<details>
+<summary>How a feature becomes an approved goal</summary>
+
+![A goal starts with spec.md, includes design.md when needed and ends with a task plan in plan.md.](.github/images/goal-design.webp)
+
+| [Spec](install/skills/execution-methodology/references/planning.md#templates) | [Design](install/skills/execution-methodology/references/design.md) | [Plan](install/skills/execution-methodology/references/planning.md) |
+|---|---|---|
+| Name the user, problem and observable acceptance criteria. | Describe interfaces, data, risks and alternatives. Skip only for `touches: [none]`. | Give each task a scope, dependencies, a named test and a check to run. |
+
+The other vendor reviews the design when present, then the plan. Resolve blocking findings
+before the founder approves the goal with a Git tag.
+
+</details>
+
+## Architecture
+
+The **chief** is your main session in each repository. Independent builders work in parallel
+once their dependencies are committed. The chief integrates one change at a time.
+
+![The chief assigns approved work to separate Git worktrees, integrates changes, records full and end-to-end checks, then obtains independent review before checking completion.](.github/images/milestone-flow.svg)
+
+<details>
+<summary>Who can change code, and what evidence is required?</summary>
+
+| Role | Responsibility | Boundary |
+|---|---|---|
+| Scout | Find relevant files, patterns and tests | Read-only |
+| Builder | Implement a ready task in its own worktree | Stay within the task's files and stage the change |
+| Chief | Integrate, test, commit and collect receipts | Record full and end-to-end results for the exact tree, plus required migration proofs |
+| Reviewer | Check the diff against the approved criteria | Read-only review by the other vendor |
+
+Resolve blocking findings before closing the milestone. A fix changes the Git tree and
+requires fresh test results.
+
+</details>
+
+### From completed work to release
+
+![A test receipt, an inspection kit and a manual switch represent development checks, release evidence and founder approval.](.github/images/release-checks.webp)
+
+| Is development complete? | Is the release prepared? | Who authorizes it? |
+|---|---|---|
+| `goal.py done` checks the plan, commits, review findings and test receipts for this Git tree. | `goal.py launch` checks the exact commit and tree for missing evidence, parked work and failed checks. | The founder decides after checking the evidence. Even when `prepared`, the result says `"authorized": false`. |
+
+<details>
+<summary>What can still block a first release or an update?</summary>
+
+| Situation | Evidence to check |
+|---|---|
+| Every candidate | Exact commit and tree, critical journey, smoke result, observation window, stop conditions, containment and recovery |
+| First release | How to restore safe state without a previous version |
+| Update | The previous working version and how to restore any changed state |
+| Data, authentication, external changes or elevated risk | An isolated rehearsal with synthetic data |
+
+A milestone can pass `done` with a documented parked task. Any parked task in the goal
+blocks `launch`, which also requires a matching [local evidence record](docs/runbooks/factory.md#first-launch-and-updates).
+The read-only launch check disables Git clean and process filters, so its view of the
+working tree can differ from the ordinary completion check.
+
+</details>
+
+[Architecture and trade-offs](docs/architecture/methodology.md) · [Agent roles](docs/architecture/personas.md) · [Launch record example](docs/runbooks/factory.md#first-launch-and-updates)
+
+## Components
+
+The [installer source](install/) contains everything shipped to both coding environments.
+
+| Entry point | Responsibility | Guide |
+|---|---|---|
+| [`goal.py`](install/skills/execution-methodology/scripts/goal.py) | Read portfolios, find ready tasks and check milestones and releases | [Workflow](docs/runbooks/factory.md) |
+| [`gate.py`](install/skills/execution-methodology/scripts/gate.py) | Run checks, coordinate heavy work and record receipts | [Shared checks](docs/runbooks/factory.md#coordination-under-load) |
+| [`SKILL.md`](install/skills/execution-methodology/SKILL.md) | Guide the chief through an approved goal | [Methodology](docs/architecture/methodology.md#shape) |
+| [`agents/`](install/skills/execution-methodology/agents/) | Define the builder, scout and reviewer for each environment | [Models and roles](install/skills/execution-methodology/references/roles.md) |
+
+<details>
+<summary>Installation, verification and repository safeguards</summary>
+
+| Entry point | Responsibility | Guide |
+|---|---|---|
+| [`install.sh`](install/install.sh) | Install, update or remove shared files | [Installation](install/README.md) |
+| [`verify.sh`](install/verify.sh) | Verify the source or compare installed copies | [Repository gate](install/README.md#the-gate) |
+| [`global.md`](install/global.md) | Supply operating rules across projects | [Instructions](docs/architecture/methodology.md) |
+| [`modmap.py`](install/skills/execution-methodology/scripts/modmap.py) | Select test modules from the files a task may change | [Module map](install/skills/execution-methodology/references/modules.md) |
+| [`migrations.py`](install/skills/execution-methodology/scripts/migrations.py) | Validate approved test replacements and their required proofs | [Test migrations](install/skills/execution-methodology/references/test-migrations.md) |
+| [`docs.py`](install/skills/execution-methodology/scripts/docs.py) | Check links and freshness, generate the index and pointers | [Repository rules](install/skills/execution-methodology/references/repository.md) |
+| [`guard.py`](install/skills/execution-methodology/scripts/guard.py) and [`git-hooks.sh`](install/skills/execution-methodology/scripts/git-hooks.sh) | Check commits for private data and guard pushes | [Git hooks](docs/runbooks/github.md#the-guard) |
+
+</details>
+
+## Run locally
+
+### Verify a fresh clone
+
+Run the source checks from the repository root. Installed files stay untouched.
+
+```bash
+(cd install && ./install.sh --dry-run && ./verify.sh)
+```
+
+After `verify: PASS`, rehearse the workflow in disposable homes for both tools. This separate
+end-to-end check makes no live model calls.
+
+```bash
+install/skills/execution-methodology/tests/e2e_run.sh
+```
+
+### Adopt the workflow
+
+**Shared installation affects every project using that home.** Review the dry run and preserve
+any local edits before replacing them. After authorizing the change, install and check the
+installed files against the source.
 
 ```bash
 (cd install && ./install.sh && ./verify.sh --installed-only)
 ```
 
-Shared-home changes affect all projects using them. Adoption is a separate operation with
-installed parity, refreshed sessions and guard and workflow checks per checkout. Blocked projects
-continue their existing workflow. Follow the [factory runbook](docs/runbooks/factory.md) for
-these checks and first-launch JSON. Heavy checks share one stable absolute lock file in a
-trusted private directory outside checkouts and Git metadata. The runbook works from source
-before installation. Installation options and rollback are in [install/README.md](install/README.md).
+| When | Next step |
+|---|---|
+| After installation | Restart sessions and [verify each checkout](docs/runbooks/factory.md#per-project-adoption) with its own hooks and tests. |
+| A project still has `docs/agents/execution/runtime.json` | Follow the [legacy migration guide](docs/runbooks/migrate-v5.md) before adoption. |
+| Other compatibility issues | Keep the existing workflow. Review the [repository layout](docs/runbooks/migrate-layout.md) or [rollback](install/README.md#rollback). |
+| Each week | Compare completed work, repairs and founder time. Separate waiting from runtime and [adjust one practice](docs/runbooks/factory.md#weekly-improvement). |
 
 ## Working in this repository
 
-Agents start at [AGENTS.md](AGENTS.md). The gate is `cd install && ./install.sh --dry-run &&
-./verify.sh`, and its last line, `verify: PASS`, is the verdict.
+Agents start with [AGENTS.md](AGENTS.md). The [repository gate](#verify-a-fresh-clone) must end
+with `verify: PASS`. Keep private evidence under ignored `.runs/` and edit shipped behavior in
+`install/`.
 
-Work lands as goals under [docs/goals/](docs/goals/), each milestone merged by PR. After the merge
-review and `goal.py done` pass, explicit founder authorization permits the branch push and PR.
-Merge and release actions each require founder authority.
+Work lands through [one pull request per milestone](docs/runbooks/github.md#rules) after review
+and `goal.py done`. Push, merge, deploy and publish each require explicit founder authorization.
 
-[MIT license](LICENSE)
-
-<!-- covers: [install/install.sh, install/verify.sh, install/global.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/scripts/**, install/skills/execution-methodology/agents/**] -->
+<!-- covers: [install/install.sh, install/verify.sh, install/global.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/scripts/**, install/skills/execution-methodology/agents/**, .github/images/**] -->
