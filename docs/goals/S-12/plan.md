@@ -56,7 +56,7 @@ rows, a prior milestone's still-parked task on an otherwise complete later
 candidate, and unchanged DONE before and after. Never output local evidence values or
 claim that documentary completeness authenticates a deployment or live behavior.
 
-### [ ] T4 — Rehearse both installed copies
+### [x] T4 — Rehearse both installed copies
 writes: install/skills/execution-methodology/tests/e2e_run.sh
 reads: docs/goals/S-12/spec.md, docs/goals/S-12/design.md#interfaces, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/tests/test_install.py
 tests-may-change: install/skills/execution-methodology/tests/e2e_run.sh
@@ -130,6 +130,10 @@ guard changes, product identifiers or launch calendars.
 - 2026-12-12 T3: Use stable field and reason names for gaps so the output never echoes private record values (default).
 - 2026-12-12 T3: Open each record path component without following symlinks. Reject nonregular records and invalid JSON (default).
 - 2026-12-12 T3: Read the committed plan with explicit tag references. Limit Git side effects in the launch process and restore its environment (default).
+
+- 2026-12-12 T4: Reuse the completed fixture and a local clone for distinct portfolio and admission states (default).
+- 2026-12-12 T4: Synchronize the two processes with markers and a private lock separate from the outer gate (default).
+- 2026-12-12 T4: Record the standalone shell rehearsal with --count none, as in S-8. Check its exit and explicit PASS line (default).
 
 ## Parked
 
