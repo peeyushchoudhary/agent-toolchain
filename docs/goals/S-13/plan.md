@@ -81,7 +81,7 @@ multiple disposable repositories, offline audit, real ownership ledger, retained
 recheck between preview and apply, staged-only proof, missing registration and retained
 branches. No existing consumer cleanup, network, branch deletion, global pruning or settings.
 
-### [ ] T5 — Rehearse session jobs in both installed copies
+### [x] T5 — Rehearse session jobs in both installed copies
 writes: install/skills/execution-methodology/tests/e2e_run.sh
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/tests/e2e_run.sh, install/tests/test_install.py, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/scripts/workspaces.py, install/skills/execution-methodology/scripts/goal.py
 tests-may-change: install/skills/execution-methodology/tests/e2e_run.sh
@@ -141,5 +141,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T3: Bind one command per stdio connection and bound its worker handoff to two seconds. A session can reconnect to an accepted job (default).
 
 - 2026-12-13 T4: Use an inclusive rolling cutoff and separate queue and checkout summaries to avoid summing overlapping evidence (default).
+
+- 2026-12-13 T5: Use a held fixture lock, a distinct receipt command and synthetic worktree telemetry in both disposable installations (default).
 
 ## Parked

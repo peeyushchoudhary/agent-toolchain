@@ -26,7 +26,9 @@
 # `b` needing `a`, each an emitter command) derives both tasks' gate, so `next` names `modules: a, b`;
 # `gate.py check --modules a,b` passes both; a `receipt --modules all` whose `b` fails once is followed
 # by one that keeps `a` and retries `b` to a pass; on a second tree where `b` fails twice, the third
-# receipt refuses `b` and exits 1. Inner runs write to files under .runs/E-1/, never to stdout. Then, in one more disposable home: install.sh puts the skill (minus
+# receipt refuses `b` and exits 1. Each install also rehearses a queued stdio receipt, reconnect,
+# synthetic worktree usage, the private report and a retirement preview. Inner runs write to files
+# under .runs/E-1/, never to stdout. Then, in one more disposable home: install.sh puts the skill (minus
 # tests/), the global files and the six agent files there and nothing else, --uninstall leaves the
 # home byte-identical to before, and the documented D29 rollback (install/README.md) to
 # methodology/v6-base installs every v6 skill and hook as shipped in a temporary clone. Exit 0 when
@@ -466,6 +468,140 @@ label("prepared", "exact first candidate; documentation only, unauthorized; DONE
 PYFACTORY
 }
 
+# ── Session tools through each installed copy, with a private queue and a recorded linked checkout ──
+test_session_factory_round_trip() {  # test_session_factory_round_trip HARNESS SCRIPTS REPO
+  python3 - "$1" "$2" "$3" <<'PYSESSION'
+import fcntl, hashlib, json, os, pathlib, subprocess, sys
+from datetime import datetime, timezone
+
+harness, scripts, location = sys.argv[1:]
+scripts, repo = pathlib.Path(scripts), pathlib.Path(location)
+linked = repo.with_name("session-checkout-" + harness)
+state = repo.with_name("session-state-" + harness)
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+def run(args, *, stdin=None, timeout=30):
+    result = subprocess.run(args, cwd=repo, input=stdin, capture_output=True, text=True, timeout=timeout)
+    require(result.returncode == 0 and not result.stderr,
+            f"{args[1:]!r}: exit {result.returncode}\n{result.stdout}{result.stderr}")
+    return result.stdout
+
+def git(*args):
+    return run(["git", *args]).strip()
+
+def cli(script, *args):
+    return [sys.executable, str(scripts / (script + ".py")), *args]
+
+head, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+git("worktree", "add", "-q", "-b", "session-fixture", str(linked), head)
+run(cli("goal", "own", "--goal", "E-1", str(linked)))
+state.mkdir(mode=0o700)
+
+# Use a distinct command so the queued run adds evidence alongside the plan's existing receipts.
+command = "python3 -B -m unittest discover -s tests -t . -v"
+binding = cli("session", "--state", str(state), "--goal", "E-1", "--session", harness,
+              "--job", "arithmetic", "--tree", tree, "--kind", "e2e", "--cmd", command)
+
+def converse(*calls):
+    messages = [
+        {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25",
+            "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1"}}},
+        {"method": "notifications/initialized"},
+    ]
+    messages.extend({"id": num, "method": "tools/call", "params": {"name": tool, "arguments": args}}
+                    for num, (tool, args) in enumerate(calls, 2))
+    frames = "".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages)
+    output = run(binding, stdin=frames)
+    replies = [json.loads(line) for line in output.splitlines()]
+    require([(reply["jsonrpc"], reply["id"]) for reply in replies]
+            == [("2.0", num) for num in range(1, len(calls) + 2)], f"unexpected stdio replies: {output}")
+    require(replies[0]["result"]["protocolVersion"] == "2025-11-25", "wrong stdio protocol")
+    return [json.loads(reply["result"]["content"][0]["text"]) for reply in replies[1:]]
+
+runs = repo / ".runs/E-1"
+checks = runs / "checks.jsonl"
+old_checks = checks.read_bytes()
+receipts = runs / "receipts"
+old_receipts = {path: path.read_bytes() for path in receipts.glob("*.json")}
+with (state / "heavy.lock").open("w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    submitted, duplicate, pending = converse(("factory_submit", {}), ("factory_submit", {}),
+                                              ("factory_wait", {"seconds": 0}))
+    require(submitted == duplicate == pending == {
+        "job": "arithmetic", "tree": tree, "kind": "e2e", "state": "queued",
+        "wait_s": None, "run_s": None, "current": True,
+    }, "held lock did not preserve one queued job through the first connection")
+    require(checks.read_bytes() == old_checks, "queued job wrote check evidence before admission")
+
+finished, status = converse(("factory_wait", {"seconds": 15}), ("factory_status", {}))
+require(finished == status and (finished["job"], finished["tree"], finished["kind"], finished["state"])
+        == ("arithmetic", tree, "e2e", "passed") and finished["current"] is True,
+        "reconnect did not recover the bound passing job")
+require(all(type(finished[key]) in (int, float) and finished[key] >= 0 for key in ("wait_s", "run_s")),
+        "terminal job has no measured wait or runtime")
+digest = hashlib.sha256(command.encode()).hexdigest()
+receipt = receipts / f"{tree}-{digest[:12]}.json"
+require(set(receipts.glob("*.json")) == {*old_receipts, receipt}
+        and all(path.read_bytes() == data for path, data in old_receipts.items()),
+        "queued job replaced existing receipt evidence or wrote unexpected receipts")
+row = json.loads(receipt.read_bytes())
+require((row["tree"], row["command"], row["name"], row["verdict"], row["exit"],
+         row["executed"], row["failed"], row["skipped"]) == (tree, command, "e2e", "PASS", 0, 2, 0, 0),
+        "queued receipt did not prove the exact tree and both arithmetic tests")
+history = checks.read_bytes()
+require(history.startswith(old_checks), "queued job rewrote the original check history")
+appended = [json.loads(line) for line in history[len(old_checks):].splitlines()]
+require([(row["label"], row["tree"], row["command"], row["verdict"]) for row in appended]
+        == [("receipt", tree, command, "PASS")], "job did not append exactly one passing receipt record")
+
+# One synthetic response in the linked checkout is visible from the integrating checkout.
+transcript = pathlib.Path(os.environ["CODEX_HOME"]) / "sessions" / "e2e.jsonl"
+transcript.parent.mkdir()
+stamp = datetime.now(timezone.utc).isoformat()
+response_id = "fixture-response"
+transcript.write_text("".join(json.dumps({"timestamp": stamp, **row}) + "\n" for row in (
+    {"type": "session_meta", "payload": {"cwd": str(linked), "originator": "codex-auto-review"}},
+    {"type": "token_usage_record", "payload": {"response_id": response_id, "usage": {
+        "input_tokens": 10, "cached_input_tokens": 4, "output_tokens": 3, "reasoning_output_tokens": 1}}},
+)))
+cost = json.loads(run(cli("goal", "cost", "--goal", "E-1", "--json")))
+tokens = {"input_tokens": 10, "cached_input_tokens": 4, "output_tokens": 3, "reasoning_output_tokens": 1,
+          "gross_tokens": 13, "uncached_tokens": 9, "transcripts": 1}
+require(cost["codex"] == {**tokens, "auto_review": tokens} and cost["claude"]["transcripts"] is None,
+        "installed cost did not attribute linked checkout usage or preserve missing data")
+report_text = run(cli("report", "--state", str(state), "--goal", "E-1"))
+report = json.loads(report_text)
+queue, checkout = report["queued_jobs"], report["checkout_checks"]
+require(report["repository_usage"] == cost and queue["states"]["passed"] == 1
+        and queue["incomplete"] == 0 and checkout["available"]
+        and checkout["verdicts"]["PASS"] == sum(json.loads(line)["verdict"] == "PASS" for line in history.splitlines()),
+        "report lost usage, queue results or checkout evidence")
+require(all(queue[key] == {"known": 1, "unknown": 0, "median": finished[key], "p95": finished[key]}
+            for key in ("wait_s", "run_s")) and checkout["wait_s"]["known"] == 0,
+        "report mixed queue waits and checkout timings")
+require(all(value not in report_text for value in (str(repo), str(linked), command, response_id))
+        and checks.read_bytes() == history, "report exposed private input or changed evidence")
+
+audit = run(cli("workspaces", "audit", str(repo)))
+require(json.loads(audit) == [{"slot": 1, "state": "ok", "live": 1, "missing": 0, "recorded": 1,
+                              "unrecorded": 0, "dirty": 0, "ignored": 0, "locked": 0, "nested": 0}]
+        and str(linked) not in audit and "session-fixture" not in audit,
+        "workspace audit lost the recorded clean checkout or exposed its identity")
+ledger = runs / "worktrees.jsonl"
+owned = ledger.read_bytes()
+worktrees = git("worktree", "list", "--porcelain")
+preview = run(cli("workspaces", "retire", "--goal", "E-1", "--head", head, str(linked)))
+require(preview == "retire: eligible (preview)\n" and linked.is_dir()
+        and git("worktree", "list", "--porcelain") == worktrees
+        and git("rev-parse", "refs/heads/session-fixture") == head and ledger.read_bytes() == owned,
+        "retirement preview did not preserve the eligible checkout, branch and ownership")
+print(f"e2e_run: {harness + ' session factory':26} ok (stdio reconnect, exact receipt, usage, report, audit and retirement preview)")
+PYSESSION
+}
+
 # ── Each harness: install, approval, resume, two tasks, receipts, review fixture, done, packet, cost
 harness_run() {  # harness_run claude|codex
   local h="$1" home="$tmp/home-$1" repo="$tmp/repo-$1" origin="$tmp/origin-$1.git" skill out t f gate
@@ -539,6 +675,7 @@ PY
   [ "$t" = 0 ] && ok "$h push" "nothing pushed to origin" || bad "$h push" "$t ref(s) on origin"
 
   test_factory_round_trip "$h" "$skill" "$repo" || bad "$h factory rehearsal" "installed CLI flow failed"
+  test_session_factory_round_trip "$h" "$skill" "$repo" || bad "$h session factory" "installed session flow failed"
 
   # The derived gate's modules, then same-tree reuse, one retry and the refusal after a second failure
   f=.runs/E-1/mod; mkdir -p "$f"
