@@ -17,6 +17,31 @@ WORKSPACES = SKILL / "scripts" / "workspaces.py"
 
 
 class WorkspacesTest(unittest.TestCase):
+    def test_owned_nested_checkout_is_retained(self):
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        parent = repo.path(".claude/worktrees/outer")
+        child = parent / ".claude/worktrees/inner"
+        args = ("retire", "--goal", "F-9", "--head", repo.git("rev-parse", "HEAD"))
+        for path in (parent, child):
+            repo.git("worktree", "add", "-q", "--detach", str(path))
+            own = repo.goal("own", "--goal", "F-9", str(path))
+            self.assertEqual(own.returncode, 0, own.stdout + own.stderr)
+            if path == parent:
+                preview = repo.run(WORKSPACES, *args, str(parent))
+                self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+
+        ledger = repo.path(".runs/F-9/worktrees.jsonl")
+        before = ledger.read_bytes()
+        for path in (child, parent):
+            for flags in ((), ("--apply", "--idle")):
+                with self.subTest(checkout=path.name, flags=flags):
+                    result = repo.run(WORKSPACES, *args, *flags, str(path))
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("nested", result.stdout)
+        self.assertTrue((child / ".git").is_file())
+        self.assertEqual(ledger.read_bytes(), before)
+
     def test_combined_removal_records_only_revoke_ownership(self):
         repo = Repo()
         self.addCleanup(repo.cleanup)

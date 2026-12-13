@@ -255,6 +255,9 @@ def retire(args, cwd):
     if len(matches) != 1 or matches[0]["path"] != path:
         raise Retained("missing or ambiguous worktree registration")
     target = matches[0]
+    # Builders under the main checkout are ordinary. Keep both sides of linked-to-linked nesting.
+    if any(w["path"] in path.parents or w["path"].resolve() in path.parents for w in linked):
+        raise Retained("nested inside another linked worktree")
     nested = any(path in w["path"].parents or path in w["path"].resolve().parents for w in (main, *linked))
     if contains(path, common) or target["locked"] or nested:
         raise Retained("locked or holds a nested worktree")
