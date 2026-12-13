@@ -73,6 +73,7 @@ unknown durations, windowed repository usage, privacy, no double counting and un
 ### [x] T7 — Audit and retire verified idle worktrees after integration
 writes: install/skills/execution-methodology/scripts/workspaces.py, install/tests/test_workspaces.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/tests/test_map.py
+tests-may-change: install/tests/test_workspaces.py
 gate: python3 -B -m unittest discover -s install/tests -p test_workspaces.py
 AC7. Implement workspaces.py audit and retire per design. Reuse the existing Git and
 ownership helpers. In test_workspaces.py add test_retire_only_integrated_worktree with
@@ -134,5 +135,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T1: Use a private existing state directory, a 100 ms worker wait outside the lock and join identical submissions (default).
 
 - 2026-12-13 T7: Read the shared timestamp helper from usage after the integration gate caught its move. Use precise staged entries and registration age where available (default).
+
+- 2026-12-13 T7: Add regression coverage for older combined ownership removal records found during the offline audit. These records can only revoke ownership (default).
 
 ## Parked
