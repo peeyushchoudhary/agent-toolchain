@@ -1,8 +1,8 @@
 ---
-summary: Select local work from committed plans and coordinate only expensive checks across participating projects.
+summary: Select committed work, queue heavy checks across independent projects, review private measurements and audit linked worktrees.
 read-when: Selecting work across checkouts or coordinating expensive gates
 covers: []
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Portfolio and shared checks
@@ -33,5 +33,18 @@ checkouts. Busy admission prints `gate: DEFERRED` and exits 3 before running or 
 File/platform errors exit 2. Without the option gate behavior is unchanged. Ordinary checks
 continue during contention. This cooperative lock covers participating gate invocations only.
 Retry after the holder finishes, checking surviving children after an abnormal exit. Never tick
-deferred work or discard required checks. The [runbook](../../runbooks/factory.md) covers adoption,
-priorities and weekly comparison. Push, merge, deploy and publish require explicit founder authorization.
+deferred work or discard required checks.
+
+Opt-in `jobs.py` workers and the local `session.py` adapter share the same `heavy.lock`. At each
+job boundary release outranks normal, then sample. Within a priority class the least recently
+admitted waiting repository goes first, with FIFO within each project and class. Jobs run to
+completion without preemption. Higher priorities and direct lock callers can delay queued work.
+Bind a trusted command to a clean checkout, goal, session, job and exact tree. Identical
+submissions share a result. Reconnect with the same binding and check for a current pass plus
+the required receipt.
+
+Use `report.py` for a private rolling comparison of waits, runtime and possible repeats in each
+history. `goal.py cost --json` counts recorded usage across linked worktrees. Use
+`workspaces.py audit` to see linked worktree counts across selected roots before previewing a
+single verified retirement. The [runbook](../../runbooks/factory.md) covers adoption, recovery
+and weekly comparison. Push, merge, deploy and publish require explicit founder authorization.

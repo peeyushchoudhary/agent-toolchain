@@ -2,7 +2,7 @@
 summary: Codex beside Claude Code: the repository layer both share, what the installer writes into `$CODEX_HOME`, how the founder's own Codex session runs as the chief (`goal.py resume`, the pre-push guard, `codex exec --worktree` for builders), and `goal.py review`, which runs the read-only cross-vendor review with the exact model and effort.
 read-when: Running Codex as the chief or as the other vendor's reviewer
 covers: []
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Codex
@@ -54,6 +54,12 @@ going. Ask it to run the goal and it starts from `goal.py resume`, which prints 
 milestone state and the tail of `.runs/<id>/progress.md`; it stops when `goal.py done` prints DONE.
 Pushes go through the guard's `pre-push` hook, which `git-hooks.sh` installs in each clone
 ([github.md](github.md#the-guard)). Each builder stages changes in its own worktree.
+
+For an opt-in heavy check, use the installed scripts and the
+[local stdio binding](factory.md#session-bound-checks) from the intended clean checkout. The
+operator supplies one command and its exact tree when launching the tool. After a disconnect,
+reconnect with the same checkout and binding and call `factory_status` or `factory_wait`.
+The installer leaves client registration to the operator.
 
 ## Codex as the other vendor's reviewer
 

@@ -1,8 +1,8 @@
 ---
-summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its optional portfolio, heavy-gate admission and release preparation, with manual external authority.
+summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records session-bound checks, private reporting and local worktree retirement.
 read-when: Making or citing a decision, or asking why the methodology is the way it is
 covers: []
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Decisions
@@ -55,6 +55,7 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | [D40](#d40--a-full-gate-that-failed-only-on-named-tests-is-completed-by-rerunning-those-tests) | 2026-10-19 | A full gate that failed only on named tests is completed by rerunning those tests | standing; reverses the per-test rerun D33 rejected |
 | [D41](#d41--the-gpt-6-astra-reviewer-runs-at-medium-effort) | 2026-11-01 | The gpt-6-astra reviewer runs at medium effort | standing; amends D37's reviewer effort |
 | [D42](#d42--agentic-factory-keeps-local-development-and-release-authority-separate) | 2026-12-12 | Agentic Factory adds local coordination and release preparation | standing |
+| [D44](#d44--session-bound-checks-and-local-worktree-retirement) | 2026-12-13 | Session-bound checks and local worktree retirement | standing |
 
 ---
 
@@ -687,3 +688,20 @@ agreement offline. It cannot detect a future release or prove provider access.
 Row 8 requires a single complete merge header for a current reviewer. A substring could
 previously match a different CLI or a mention of the intended model. Preserve historical
 reviews. If a pending close relies on a superseded pin, report it before requesting a new review.
+
+## D44 — Session-bound checks and local worktree retirement
+
+Keep one shared heavy slot and direct gates. Opt-in workers rotate waiting repositories within
+each priority class at job boundaries. Bind one trusted invocation to a clean checkout, tree,
+goal, session and job. The operator starts the local stdio tool explicitly. Reconnect to retrieve
+accepted results and inspect any interrupted runner before acknowledging it. Keep the required
+exact-tree receipts and review.
+
+Use a private rolling report to compare wait and runtime and inspect same-tree matches.
+Count recorded token usage across linked worktrees, with unknown measurements visible.
+Weekly comparisons can inform one reversible practice while preserving required checks.
+
+Audit selected roots offline. After local integration, preview a single recorded worktree and
+apply only with explicit idleness and a fresh verification of ownership, ancestry and contents.
+Keep retained paths and branches. The separate post-merge cleanup, installed instruction
+ceilings and founder authority continue to apply.

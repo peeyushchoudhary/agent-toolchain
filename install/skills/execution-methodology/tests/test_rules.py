@@ -137,6 +137,28 @@ class FilesAndNames(unittest.TestCase):
             with self.subTest(authority=path.name):
                 self.assertIn("explicit founder authorization", flat(path))
 
+    def test_session_factory_operating_contract(self):
+        runbook = REPO / "docs" / "runbooks" / "factory.md"
+        readme = REPO / "README.md"
+        self.assertEqual(len(re.findall(r"^## ", readme.read_text(encoding="utf-8"), re.M)), 7)
+        for path, required in (
+            (readme, ("jobs.py", "session.py", "report.py", "workspaces.py")),
+            (FACTORY, ("factory_submit", "factory_status", "factory_wait", "reconnect",
+                       "jobs.py acknowledge", "surviving children", "workspaces.py audit",
+                       "--apply --idle", "ignored", "branches", "report.py", "unknown")),
+            (runbook, ("HEAD^{tree}", "session.py", "--kind check", "--cmd=",
+                       "factory_submit", "factory_status", "factory_wait", "0–60",
+                       "jobs.py", "acknowledge", "surviving children", "current",
+                       "release", "normal", "sample", "FIFO", "no preemption",
+                       "cost --json", "--days 7", "cached input", "tokens", "null",
+                       "nested checks", "full_gate", "e2e", "migration proofs",
+                       "workspaces.py", "retire --goal", "--apply --idle", "retire: retained")),
+        ):
+            text = flat(path)
+            for words in required:
+                with self.subTest(file=path, required=words):
+                    self.assertIn(words, text)
+
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)
