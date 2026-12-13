@@ -187,3 +187,30 @@ class UsageTest(unittest.TestCase):
         totals = self.codex_totals(response, counter, response, legacy)
         self.assertEqual({key: totals[key] for key in later}, later)
         self.assertEqual(totals["auto_review"]["gross_tokens"], 38)
+
+    def test_legacy_sibling_slug_isolation(self):
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        with tempfile.TemporaryDirectory(prefix="usage-fixture-") as scratch:
+            home = Path(scratch).resolve()
+            linked, sibling = home / "app", home / "app-tools"
+            repo.git("worktree", "add", "-q", "--detach", str(linked))
+            repo.git("init", "-q", str(sibling))
+            stamp = repo.git("log", "-1", "--format=%cI")
+
+            def plant(directory, name, tokens, **extra):
+                slug = re.sub(r"[^A-Za-z0-9]", "-", str(directory))
+                usage = {"input_tokens": tokens, "output_tokens": 1}
+                jsonl(home / ".claude" / "projects" / slug / f"{name}.jsonl", [
+                    {"type": "assistant", "timestamp": stamp, "message": {"id": name, "usage": usage}, **extra}])
+
+            plant(linked, "root", 10)
+            plant(linked / "tests", "subdirectory", 20)
+            plant(sibling, "unrelated", 100)
+            plant(sibling / "tests", "unrelated-subdirectory", 200)
+            # The sibling and the worktree's tools directory share a slug. An explicit cwd resolves it.
+            plant(linked / "tools", "known", 5, cwd=str(linked / "tools"))
+            result = repo.goal("cost", "--json", HOME=scratch, CODEX_HOME=str(home / "codex"))
+            self.assertEqual((result.returncode, result.stderr), (0, ""), result.stderr)
+            totals = json.loads(result.stdout)["claude"]
+            self.assertEqual((totals["input_tokens"], totals["output_tokens"], totals["transcripts"]), (35, 3, 3))

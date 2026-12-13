@@ -98,20 +98,37 @@ def token_report(values, files):
 
 
 def claude_usage(home, roots, owns, start):
+    def slug(path):
+        return re.sub(r"[^A-Za-z0-9]", "-", str(path))
+
     projects = home / ".claude" / "projects"
-    # Older transcripts can lack cwd. Keep their project slug and subdirectory matching.
-    slugs = {re.sub(r"[^A-Za-z0-9]", "-", str(root)) for root in roots}
+    slugs = {slug(root) for root in roots}
+    prefixes = tuple(name + "-" for name in slugs)
+    # A sibling like app-tools shares the slug of app/tools. Without cwd, neither
+    # that slug nor its descendants can identify which repository owns the row.
+    siblings = set()
+    for parent in {root.parent for root in roots}:
+        for sibling in parent.glob("*"):
+            if sibling in roots:
+                continue
+            name = slug(sibling)
+            if name.startswith(prefixes) and os.path.lexists(sibling / ".git"):
+                siblings.add(name)
     total, messages, files = dict.fromkeys(METRICS, 0), {}, 0
     for directory in sorted(projects.glob("*")):
-        if not any(directory.name == slug or directory.name.startswith(slug + "-") for slug in slugs):
+        if directory.name not in slugs and not directory.name.startswith(prefixes):
             continue
+        ambiguous = any(directory.name == name or directory.name.startswith(name + "-") for name in siblings)
         for path in directory.rglob("*.jsonl"):
             hit = False
             for row in records(path):
                 stamp = when(row.get("timestamp"))
                 if row.get("type") != "assistant" or stamp is None or stamp < start:
                     continue
-                if "cwd" in row and not owns(row["cwd"]):
+                if "cwd" in row:
+                    if not owns(row["cwd"]):
+                        continue
+                elif ambiguous:
                     continue
                 message = obj(row.get("message"))
                 raw = obj(message.get("usage"))
