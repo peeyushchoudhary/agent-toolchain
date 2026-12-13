@@ -161,8 +161,8 @@ class Queue:
                 tmp.unlink(missing_ok=True)
 
     @contextlib.contextmanager
-    def update(self):
-        with lock(self.path / "schedule.lock", blocking=True):
+    def update(self, *, allow_snapshot=False):
+        with lock(self.path / "schedule.lock", blocking=not allow_snapshot) as acquired:
             try:
                 fd = open_private(self.ledger, os.O_RDONLY)
             except FileNotFoundError:
@@ -176,6 +176,10 @@ class Queue:
             admissions = [row["admitted"] for row in raw if row["admitted"] is not None]
             if len(raw) != len(rows) or len(admissions) != len(set(admissions)):
                 raise JobError("malformed job ledger")
+            if not acquired:
+                # Status can read the last atomic snapshot. Only the lock holder may reap dead workers.
+                yield rows
+                return
             changed = False
             for key, row in rows.items():
                 if row["state"] in PENDING:
@@ -340,7 +344,7 @@ def status(queue, args):
     key = job_key(queue.identity(args))
     deadline = time.monotonic() + args.wait
     while True:
-        with queue.update() as rows:
+        with queue.update(allow_snapshot=True) as rows:
             row = rows.get(key)
         left = deadline - time.monotonic()
         if row and row["state"] not in PENDING or left <= 0:

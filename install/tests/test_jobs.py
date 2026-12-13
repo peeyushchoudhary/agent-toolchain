@@ -131,6 +131,22 @@ class JobsTest(unittest.TestCase):
         (receipt,) = (self.side / ".runs/F-9/receipts").glob("*.json")
         self.assertEqual(json.loads(receipt.read_text())["verdict"], "FAIL")
 
+    def test_status_deadline_with_held_schedule_lock(self):
+        with (self.state / "heavy.lock").open("a") as heavy:
+            fcntl.flock(heavy, fcntl.LOCK_EX)
+            pending = self.queued(self.first.dir, "pending")
+            with (self.state / "schedule.lock").open("r+") as schedule:
+                fcntl.flock(schedule, fcntl.LOCK_EX)
+                for wait in ("0", "0.2"):
+                    proc = self.launch(self.first.dir, *self.args("status", "pending"), "--wait", wait)
+                    try:
+                        out, err = proc.communicate(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        self.fail(f"status --wait {wait} blocked on the scheduling lock")
+                    self.assertEqual(proc.returncode, 0, out + err)
+                    self.assertEqual(json.loads(out)["state"], "queued")
+        self.finish(pending, 0)
+
     def test_fair_session_jobs(self):
         first, second = self.first.dir, self.second.dir
         legacy = self.launch(second, str(SKILL / "scripts" / "gate.py"), "check", "--goal", "F-9",
