@@ -12,7 +12,13 @@ sample. No preemption or fairness guarantee against legacy callers or higher pri
 Keep one worker lease per request until final state. A dead worker loses its lease. Report an
 interruption, discard its eligibility and never replay it. Check for surviving children before
 starting replacement work. Stopped live workers may need operator intervention.
-The worker holds the heavy lock and invokes the existing gate with normal evidence semantics.
+The worker holds the heavy lock and invokes the existing gate in process. Require exclusive
+use of the selected clean checkout during a job. At admission, capture its tree and tracked
+file identities (lstat device, inode, size, mode and ctime_ns). Check them again inside
+gate evaluation before recording success. Missing or changed files, dirtiness or tree drift
+must fail that evaluation and report stale, including an edit followed by restoration.
+This detects ordinary concurrent edits, without claiming isolation against hostile writers,
+changes to ignored inputs or unobservable metadata changes.
 An unexpected stop during a gate must prevent queued successors from starting until an operator
 has checked descendants and explicitly acknowledged the interruption. Direct gate callers
 still follow the current abnormal-exit runbook.
@@ -31,7 +37,11 @@ still follow the current abnormal-exit runbook.
   States queued, running, passed, failed, stale, interrupted. Inspect stale history separately
   from a current pass. Run exits 0 only for current success, 1 gate failure, 2 invalid or unsafe.
   Status exits 0 for known state and 2 for errors. Provide explicit local recovery for the
-  interrupted running job after operator inspection.
+  interrupted running job after operator inspection. Use
+  `jobs.py acknowledge --state DIR --goal ID --session ID --job ID` from any remaining
+  checkout of the same repository. Resolve by common Git directory plus goal, session and
+  job, requiring a unique interrupted running match. Never acknowledge active workers.
+  A stopped waiter alone needs no acknowledgement.
 - `session.py` takes the same binding as run, without the verb. MCP stdio JSON-RPC 2.0,
   protocol 2025-11-25, initialize, initialized, ping, tools/list and tools/call.
   `factory_submit` starts only that pinned invocation asynchronously. `factory_status` reads it.
@@ -43,11 +53,15 @@ still follow the current abnormal-exit runbook.
   uncached input plus output, transcript counts and identifiable automatic review usage.
   Null means unavailable. Keep existing human output and packet shape. Attribute repository
   usage across registered worktrees, windowed from the ref commit (default approval).
-  Resolve Codex response IDs once across files, prefer response usage over cumulative growth
-  per transcript, retain legacy positive deltas and Claude message-ID deduplication.
+  Resolve Codex response IDs once across files. Preserve legacy positive growth preceding
+  the first valid response-level usage in a transcript, then use response records only.
+  Avoid adding cumulative counters for the same responses. Retain Claude message-ID deduplication.
+  Export usage.summary(root, start) for a Path and timezone-aware datetime, returning the
+  same two-harness dictionary as cost --json.
 - `report.py --state DIR --goal ID [--days N] [--html]` returns project and goal scoped JSON
   or offline HTML, default seven days. Read job records for linked worktrees and local check
-  history. Separate queued wait, runtime, incomplete jobs, failures, unknowns, medians and p95.
+  history. Include repository-wide usage.summary over the same window, labelled separately
+  from goal-scoped jobs. Separate queued wait, runtime, incomplete jobs, failures, unknowns, medians and p95.
   Flag repeated completed checks on the same tree by command digest or operator-supplied work
   key for shared nested tests. Show each source separately without summing duplicate evidence.
   A match suggests inspection only. Never suppress evidence or treat waiting as time saved.

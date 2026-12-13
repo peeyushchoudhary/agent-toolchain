@@ -6,7 +6,7 @@ full_gate: cd install && ./install.sh --dry-run && ./verify.sh
 milestones:
   M1: {tasks: [T1, T2, T3, T4, T5, T6], e2e: "install/skills/execution-methodology/tests/e2e_run.sh"}
 touches: [interface, data]
-protected: [install/global.md, install/skills/execution-methodology/scripts/guard.py, install/skills/execution-methodology/scripts/git-hooks.sh, install/skills/execution-methodology/scripts/gate.py]
+protected: [install/global.md, install/skills/execution-methodology/scripts/guard.py, install/skills/execution-methodology/scripts/git-hooks.sh]
 ---
 
 ## Outcome
@@ -20,19 +20,20 @@ and existing dependencies. No live adoption, new settings, privilege changes or 
 ## Tasks
 
 ### [ ] T1 — Queue exact-tree checks fairly across independent project sessions
-writes: install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py
+writes: install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_jobs.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, docs/runbooks/factory.md#coordination-under-load
-gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs test_gate
 AC1, AC2. Implement jobs.py run and status per design plus jobs.py acknowledge with status
 identity flags and no wait. Acknowledge only a verified interrupted running job. Expose
 project_records(state, goal) returning this repository's job dictionaries across its worktrees
 including tree, kind, state, queued_at (epoch seconds), wait_s, run_s, command_hash and work
 (digest or null). Use distinct per-job leases, fair ordering and short serialized updates.
-Validate clean tree at admission and completion. Invoke gate.py without changing it.
+Validate clean tree at admission and completion. Add only the optional in-process integrity guard to gate.py
+before success is recorded. Keep all existing direct calls unchanged.
 In test_jobs.py add test_fair_session_jobs with real scratch repositories, deterministic
 contention, different sessions, same-session duplicates and conflicting invocations, legacy lock
 contention, ordinary checks, priority, stale and unsafe paths, failures, abandoned waiting and
-running workers and explicit recovery. Never auto-replay or forge evidence.
+running workers, edit-and-restore, and recovery after checkout removal. Never auto-replay or forge evidence.
 
 ### [ ] T2 — Attribute model usage across worktrees
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/tests/test_usage.py
@@ -42,7 +43,7 @@ AC4. Implement cost --json per design. Share one aggregation path with human out
 packet. Stream records, ignore malformed rows safely and never emit paths or response IDs.
 In test_usage.py add test_worktree_response_accounting using synthetic homes, main and
 linked worktrees outside one another, duplicate response IDs, time boundaries, cached
-and reasoning subsets, codex-auto-review, Claude, legacy counters, malformed input and
+and reasoning subsets, codex-auto-review, Claude, mixed legacy and response records, malformed input and
 unrelated repositories. Do not change existing tests or review policy.
 
 ### [ ] T3 — Connect a session to one explicitly bound background check
@@ -59,15 +60,15 @@ silence and private-output assertions. No client config, provider or unrestricte
 
 ### [ ] T4 — Report waiting and possible duplicate verification
 writes: install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/tests/test_report.py
-reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py, install/skills/execution-methodology/scripts/gate.py, docs/runbooks/factory.md#weekly-improvement
-gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs test_report
-needs: T1
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/scripts/gate.py, docs/runbooks/factory.md#weekly-improvement
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs test_report test_usage
+needs: T1, T2
 AC5. Implement report.py per design, reading project_records and the current checkout's
 .runs/<goal>/checks.jsonl. Restrict days to integers 1–365. Use nearest-rank p95. Report
 coverage and unknown timings explicitly. Emit aggregate JSON or self-contained offline HTML.
 Add test_private_wait_report in test_report.py covering a fixed window, malformed records,
 cross-project and tree isolation, same-tree command and work-key matches, incomplete and
-unknown durations, privacy, no double counting and unchanged gate evidence. No log crawling.
+unknown durations, windowed repository usage, privacy, no double counting and unchanged gate evidence. No log crawling.
 
 ### [ ] T5 — Rehearse session jobs in both installed copies
 writes: install/skills/execution-methodology/tests/e2e_run.sh
@@ -106,5 +107,9 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 planning: use focused task gates for new modules and the existing cost tests,
   installer rehearsal for T5 and contract checks for T6. Grow the map only after its tests
   ship. The planning gate passed 44 tests in 2 seconds (default).
+
+- 2026-12-13 design review: R1 keeps legacy prefixes, R2 and R4 allow scoped
+  recovery from another checkout, R3 adds a tracked-file integrity check inside
+  the gate before success, R5 aligns the weekly usage window (default).
 
 ## Parked
