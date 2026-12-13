@@ -58,7 +58,7 @@ methods. Add test_stdio_session_round_trip in test_session.py with a real pipe, 
 duplicate submit, timeout, reconnect after EOF, changed tree, invalid params, notification
 silence and private-output assertions. No client config, provider or unrestricted command tool.
 
-### [ ] T4 — Report waiting and possible duplicate verification
+### [x] T4 — Report waiting and possible duplicate verification
 writes: install/skills/execution-methodology/scripts/report.py, install/tests/test_report.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/tests/test_jobs.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/scripts/gate.py, docs/runbooks/factory.md#weekly-improvement
 gate: cd install/tests && python3 -B -m unittest test_jobs test_report test_usage
@@ -139,5 +139,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T7: Add regression coverage for older combined ownership removal records found during the offline audit. These records can only revoke ownership (default).
 
 - 2026-12-13 T3: Bind one command per stdio connection and bound its worker handoff to two seconds. A session can reconnect to an accepted job (default).
+
+- 2026-12-13 T4: Use an inclusive rolling cutoff and separate queue and checkout summaries to avoid summing overlapping evidence (default).
 
 ## Parked
