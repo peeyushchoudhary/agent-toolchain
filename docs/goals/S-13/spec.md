@@ -27,6 +27,10 @@ report separates waiting, repeated work and usage, including cached input and ap
 - AC6 WHEN installed in disposable harness homes THE SYSTEM SHALL exercise both copies with
   real local processes. Ship operating instructions, failure recovery and weekly comparison.
 
+- AC7 WHEN reviewing checkout buildup THE SYSTEM SHALL inventory linked worktrees across
+  selected projects and preview retiring a single recorded idle worktree after local integration.
+  Only explicit application can retire it. Keep unrelated work, ignored files and branches.
+
 **Non-goals.** No persistent service, account access, live client configuration, automatic
 session restart, project migration, production action, additional resource slot or billing estimate.
 

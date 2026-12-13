@@ -53,9 +53,10 @@ still follow the current abnormal-exit runbook.
   uncached input plus output, transcript counts and identifiable automatic review usage.
   Null means unavailable. Keep existing human output and packet shape. Attribute repository
   usage across registered worktrees, windowed from the ref commit (default approval).
-  Resolve Codex response IDs once across files. Preserve legacy positive growth preceding
-  the first valid response-level usage in a transcript, then use response records only.
-  Avoid adding cumulative counters for the same responses. Retain Claude message-ID deduplication.
+  Resolve Codex response IDs once across files. Reconcile positive cumulative growth with
+  the response usage already seen in the corresponding interval. Count only residual growth
+  for legacy turns before, between or after response records. Honor usage before the window
+  as the initial counter baseline. Never add a duplicate response or its matching growth. Retain Claude message-ID deduplication.
   Export usage.summary(root, start) for a Path and timezone-aware datetime, returning the
   same two-harness dictionary as cost --json.
 - `report.py --state DIR --goal ID [--days N] [--html]` returns project and goal scoped JSON
@@ -65,6 +66,25 @@ still follow the current abnormal-exit runbook.
   Flag repeated completed checks on the same tree by command digest or operator-supplied work
   key for shared nested tests. Show each source separately without summing duplicate evidence.
   A match suggests inspection only. Never suppress evidence or treat waiting as time saved.
+
+- `workspaces.py audit ROOT [ROOT ...]` emits JSON in input order, with slot and counts
+  of live linked, missing/prunable, recorded and unrecorded, dirty, ignored, locked and nested
+  worktrees. Distinguish unavailable inputs and Git errors. No paths or branch names in JSON.
+  This is an offline inventory, independent of origin and registration age.
+- `workspaces.py retire --goal ID --head SHA [--apply --idle] PATH` previews one local
+  builder or sample from the integrating checkout. SHA is the full expected worktree commit.
+  Applying requires an explicit operator attestation that no session, job or child is using
+  that checkout. Require one outstanding ownership record matching path, HEAD and branch.
+  Verify ancestry against the integrating HEAD and repeat all checks on apply. Preserve
+  main/current, locked, nested, dirty, untracked, ignored, submodule, replaced and unowned
+  checkouts. For a staged-only builder allow removal only with proof that each changed index
+  entry including deletions matches integrating HEAD exactly. Refuse hidden index flags,
+  conflicts, symlinks at the target and ambiguous or failed checks. Allow a missing prunable
+  registration only for a recorded, integrated HEAD with a proven unchanged administrative
+  index. Use targeted Git removal, no blanket prune or branch deletion. Append removal only
+  after success. Exit 0 on eligible preview or success, 1 for a retained target or unavailable
+  audit input, 2 on invalid usage or execution failure. Retain existing post-merge cleanup.
+  Assume trusted exclusive local operation for retirement. Never infer idleness from age.
 
 ## Data touched
 

@@ -40,7 +40,12 @@
       "test": "python3 -m unittest discover -s install/skills/execution-methodology/tests -t install/skills/execution-methodology/tests -p 'test_rules.py'"
     },
     "install": {
-      "paths": ["install/install.sh", "install/verify.sh", "install/tests/**", "install/*.md"],
+      "paths": ["install/install.sh", "install/verify.sh", "install/tests/**", "install/*.md",
+                "install/skills/execution-methodology/scripts/jobs.py",
+                "install/skills/execution-methodology/scripts/usage.py",
+                "install/skills/execution-methodology/scripts/session.py",
+                "install/skills/execution-methodology/scripts/report.py",
+                "install/skills/execution-methodology/scripts/workspaces.py"],
       "needs": ["guard", "rules", "goal"],
       "test": "python3 -m unittest discover -s install/tests -t install/tests"
     },
