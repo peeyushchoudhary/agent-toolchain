@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gate import git, module_key, read_receipt, receipt_path  # noqa: E402
 import modmap  # noqa: E402
 import migrations  # noqa: E402
+import usage  # noqa: E402
+from usage import records, worktrees  # noqa: E402
 from modmap import MapError, glob_re, matches, overlap  # noqa: E402
 
 KEYS = ("goal", "title", "gate", "full_gate", "milestones", "touches", "protected")
@@ -1288,97 +1290,22 @@ def cmd_packet(ctx, a):
     print("\n".join(out))
     return 0
 
-def when(stamp):
-    """An ISO-8601 time (git %cI, or a transcript's `...Z`) as an aware datetime; None when unreadable."""
-    try:
-        t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None
-
-def records(path):
-    """The JSON objects of one .jsonl transcript; unreadable lines and files are skipped."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    r = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(r, dict):
-                    yield r
-    except OSError:
-        return
-
-def claude_usage(root, start):
-    """Claude Code: every *.jsonl under $HOME/.claude/projects/<slug>/ and <slug>-*/ (a session opened
-    in a subdirectory or a worktree under the root), the session transcripts and the subagent ones in
-    <session>/subagents/; <slug> is the root with every character but a letter or digit as `-`. Record: {"type": "assistant", "timestamp": "...Z", "message": {"id",
-    "usage": {"input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
-    "output_tokens"}}}; input is the three input fields. One response is written as one record per
-    content block, each repeating message.id and its usage, so an id counts once across all files."""
-    slug, projects = re.sub(r"[^A-Za-z0-9]", "-", str(root)), Path.home() / ".claude" / "projects"
-    dirs = [d for d in (sorted(projects.iterdir()) if projects.is_dir() else [])
-            if d.name == slug or d.name.startswith(slug + "-")]
-    usage, files = {}, 0
-    for path in sorted(p for d in dirs for p in d.rglob("*.jsonl")):
-        hit = False
-        for n, r in enumerate(records(path)):
-            m = r.get("message")
-            u = m.get("usage") if isinstance(m, dict) else None
-            t = when(r.get("timestamp"))
-            if isinstance(u, dict) and t and t >= start:
-                usage[m.get("id") or (str(path), n)] = u
-                hit = True
-        files += hit
-    tin = sum(u.get(k) or 0 for u in usage.values()
-              for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-    tout = sum(u.get("output_tokens") or 0 for u in usage.values())
-    return (tin, tout, files) if files else None
-
-def codex_usage(root, start):
-    """Codex: $CODEX_HOME/sessions/**/*.jsonl (default ~/.codex), kept when the first {"type":
-    "session_meta", "payload": {"cwd"}} names the root or a directory under it. Record: {"type": "event_msg", "timestamp":
-    "...Z", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens",
-    "output_tokens", ...}, "last_token_usage": {...}}}}. Codex repeats a token_count record with
-    unchanged numbers, so a session counts the growth of its running total_token_usage between
-    records in the window (a repeat adds nothing), never the sum of last_token_usage. Codex's
-    input_tokens already includes its cached_input_tokens."""
-    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    tin = tout = files = 0
-    for path in sorted((home / "sessions").rglob("*.jsonl")):
-        rs = list(records(path))  # the whole transcript: session_meta need not come first
-        meta = next((r for r in rs if r.get("type") == "session_meta"), None)
-        cwd = ((meta or {}).get("payload") or {}).get("cwd")
-        if not isinstance(cwd, str) or not (os.path.realpath(cwd) == str(root)
-                                            or os.path.realpath(cwd).startswith(str(root) + os.sep)):
-            continue
-        totals = [(t >= start, p["info"]["total_token_usage"]) for r in rs if r.get("type") == "event_msg"
-                  and isinstance(p := r.get("payload"), dict) and p.get("type") == "token_count"
-                  and isinstance(p.get("info"), dict) and isinstance(p["info"].get("total_token_usage"), dict)
-                  and (t := when(r.get("timestamp")))]
-        if not any(inside for inside, _u in totals):
-            continue
-        files += 1
-        last = {"input_tokens": 0, "output_tokens": 0}  # the running total before the window
-        for inside, u in totals:
-            if inside:
-                tin += max(0, (u.get("input_tokens") or 0) - last["input_tokens"])
-                tout += max(0, (u.get("output_tokens") or 0) - last["output_tokens"])
-            last = {k: u.get(k) or 0 for k in last}
-    return (tin, tout, files) if files else None
+def cost_summary(ctx, since=None):
+    ref = since or f"refs/tags/{ctx.tag('approved')}"
+    start = usage.when(git(ctx.root, "log", "-1", "--format=%cI", "--end-of-options", ref, "--", check=False))
+    return usage.summary(ctx.root, start)
 
 def cost_lines(ctx, since=None):
     """One line per harness: tokens in this repository's transcripts since the ref's commit time."""
-    start = when(git(ctx.root, "log", "-1", "--format=%cI", since or ctx.tag("approved"), check=False))
-    out = []
-    for name, usage in (("claude", claude_usage), ("codex", codex_usage)):
-        got = usage(ctx.root, start) if start else None
-        out.append(f"{name}: input {got[0]} output {got[1]} ({got[2]} transcripts)" if got else f"{name}: unknown")
-    return out
+    return [f"{name}: input {got['input_tokens']} output {got['output_tokens']} ({got['transcripts']} transcripts)"
+            if got["transcripts"] is not None else f"{name}: unknown"
+            for name, got in cost_summary(ctx, since).items()]
 
 def cmd_cost(ctx, a):
-    print("\n".join(cost_lines(ctx, a.since)))
+    if a.json:
+        print(json.dumps(cost_summary(ctx, a.since)))
+    else:
+        print("\n".join(cost_lines(ctx, a.since)))
     return 0
 
 def git_try(cwd, *args, **kw):
@@ -1394,25 +1321,6 @@ def now():
 
 def contains(path, cwd):
     return cwd == Path(path) or Path(path) in cwd.parents
-
-def worktrees(root):
-    """[{path, head, branch, locked, prunable}] from `git worktree list --porcelain -z`, the main worktree
-    first; NUL-separated, so a path holding a newline stays whole."""
-    out = []
-    for line in git(root, "worktree", "list", "--porcelain", "-z").split("\0"):
-        key, _, val = line.partition(" ")
-        if key == "worktree":
-            out.append({"path": os.path.realpath(val), "head": None, "branch": None, "locked": False,
-                        "prunable": False})
-        elif out and key == "prunable":
-            out[-1]["prunable"] = True
-        elif out and key == "HEAD":
-            out[-1]["head"] = val
-        elif out and key == "branch":
-            out[-1]["branch"] = val.removeprefix("refs/heads/")
-        elif out and key == "locked":
-            out[-1]["locked"] = True
-    return out
 
 def worktree_record(ctx):
     """<main>/.runs/<id>/worktrees.jsonl: one record for every checkout of the repository (Interface 3)."""
@@ -1640,6 +1548,7 @@ def main(argv=None):
             p.add_argument("--stage", required=True, choices=REVIEW_STAGES)
             p.add_argument("--packet", help="default .runs/<id>/<stage>-review-packet.md")
         if name == "cost":
+            p.add_argument("--json", action="store_true", help="emit repository usage as JSON")
             p.add_argument("--since", help="git ref whose commit time starts the sum (default goal/<id>/approved)")
     p = sub.add_parser("portfolio")
     p.add_argument("roots", nargs="+", metavar="ROOT", help="explicit trusted checkout roots")
@@ -1652,7 +1561,8 @@ def main(argv=None):
         ctx = find_ctx(getattr(a, "plan", None), getattr(a, "goal", None))
         return globals()["cmd_" + a.action.replace("-", "_")](ctx, a)
     except (PlanError, MapError, RuntimeError, OSError, ValueError) as exc:
-        print(f"goal.py: {exc}", file=sys.stderr)
+        message = "unreadable cost context" if a.action == "cost" else str(exc)
+        print(f"goal.py: {message}", file=sys.stderr)
         return 2
 
 if __name__ == "__main__":

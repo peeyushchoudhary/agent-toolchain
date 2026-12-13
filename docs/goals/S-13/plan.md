@@ -35,7 +35,7 @@ contention, different sessions, same-session duplicates and conflicting invocati
 contention, ordinary checks, priority, stale and unsafe paths, failures, abandoned waiting and
 running workers, edit-and-restore, and recovery after checkout removal. Never auto-replay or forge evidence.
 
-### [ ] T2 — Attribute model usage across worktrees
+### [x] T2 — Attribute model usage across worktrees
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/usage.py, install/tests/test_usage.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 gate: python3 -B -m unittest discover -s install/tests -p test_usage.py && cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.CostTest
@@ -128,5 +128,7 @@ all previous checks. No product details, personal paths, automatic registration 
   worktree buildup. Keep existing task IDs. The chief reviewed this incremental scope
   against the existing ownership and cleanup rules after the one design and plan round.
   Retire only explicitly idle verified targets. No live project cleanup (default).
+
+- 2026-12-13 T2: Use inclusive ref time, null for unavailable measures and legacy slug matching when a Claude record has no checkout (default).
 
 ## Parked
