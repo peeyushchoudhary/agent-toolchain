@@ -1,0 +1,110 @@
+---
+goal: S-13
+title: Session tools and fair heavy checks for independent project queues
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules test_goal.CostTest
+full_gate: cd install && ./install.sh --dry-run && ./verify.sh
+milestones:
+  M1: {tasks: [T1, T2, T3, T4, T5, T6], e2e: "install/skills/execution-methodology/tests/e2e_run.sh"}
+touches: [interface, data]
+protected: [install/global.md, install/skills/execution-methodology/scripts/guard.py, install/skills/execution-methodology/scripts/git-hooks.sh, install/skills/execution-methodology/scripts/gate.py]
+---
+
+## Outcome
+
+Ship opt-in per-project heavy jobs, fair admission and a session-bound local stdio tool.
+Measure repository usage across worktrees and surface queue delays and possible repeated
+checks in a private weekly report. Preserve current direct gates, evidence and human authority.
+See [spec](spec.md) and [design](design.md). All tasks stay within their writes, named tests
+and existing dependencies. No live adoption, new settings, privilege changes or external actions.
+
+## Tasks
+
+### [ ] T1 — Queue exact-tree checks fairly across independent project sessions
+writes: install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, docs/runbooks/factory.md#coordination-under-load
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs
+AC1, AC2. Implement jobs.py run and status per design plus jobs.py acknowledge with status
+identity flags and no wait. Acknowledge only a verified interrupted running job. Expose
+project_records(state, goal) returning this repository's job dictionaries across its worktrees
+including tree, kind, state, queued_at (epoch seconds), wait_s, run_s, command_hash and work
+(digest or null). Use distinct per-job leases, fair ordering and short serialized updates.
+Validate clean tree at admission and completion. Invoke gate.py without changing it.
+In test_jobs.py add test_fair_session_jobs with real scratch repositories, deterministic
+contention, different sessions, same-session duplicates and conflicting invocations, legacy lock
+contention, ordinary checks, priority, stale and unsafe paths, failures, abandoned waiting and
+running workers and explicit recovery. Never auto-replay or forge evidence.
+
+### [ ] T2 — Attribute model usage across worktrees
+writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/tests/test_usage.py
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.CostTest test_usage
+AC4. Implement cost --json per design. Share one aggregation path with human output and
+packet. Stream records, ignore malformed rows safely and never emit paths or response IDs.
+In test_usage.py add test_worktree_response_accounting using synthetic homes, main and
+linked worktrees outside one another, duplicate response IDs, time boundaries, cached
+and reasoning subsets, codex-auto-review, Claude, legacy counters, malformed input and
+unrelated repositories. Do not change existing tests or review policy.
+
+### [ ] T3 — Connect a session to one explicitly bound background check
+writes: install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/tests/test_session.py
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs test_session
+needs: T1
+AC2, AC3. Implement session.py to the design. Restrict the worker to the exact invocation
+bound at startup. Use a fresh process with closed protocol streams, bounded submit handoff
+and lifecycle cleanup. Fail closed on malformed requests, changed bindings and unknown
+methods. Add test_stdio_session_round_trip in test_session.py with a real pipe, a held lock,
+duplicate submit, timeout, reconnect after EOF, changed tree, invalid params, notification
+silence and private-output assertions. No client config, provider or unrestricted command tool.
+
+### [ ] T4 — Report waiting and possible duplicate verification
+writes: install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/tests/test_report.py
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/tests/test_jobs.py, install/skills/execution-methodology/scripts/gate.py, docs/runbooks/factory.md#weekly-improvement
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_jobs test_report
+needs: T1
+AC5. Implement report.py per design, reading project_records and the current checkout's
+.runs/<goal>/checks.jsonl. Restrict days to integers 1–365. Use nearest-rank p95. Report
+coverage and unknown timings explicitly. Emit aggregate JSON or self-contained offline HTML.
+Add test_private_wait_report in test_report.py covering a fixed window, malformed records,
+cross-project and tree isolation, same-tree command and work-key matches, incomplete and
+unknown durations, privacy, no double counting and unchanged gate evidence. No log crawling.
+
+### [ ] T5 — Rehearse session jobs in both installed copies
+writes: install/skills/execution-methodology/tests/e2e_run.sh
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/tests/e2e_run.sh, install/tests/test_install.py, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/scripts/goal.py
+tests-may-change: install/skills/execution-methodology/tests/e2e_run.sh
+gate: python3 -B -m unittest discover -s install/tests -t install/tests
+needs: T2, T3, T4
+AC1–AC6. Add test_session_factory_round_trip to the existing disposable rehearsal. Exercise
+both installations through stdio and local Git. Submit, wait, reconnect, check the exact
+receipt and inspect usage and report output. Preserve all existing assertions, counts,
+rollback checks and fixtures. No credentials, provider traffic or real home changes.
+
+### [ ] T6 — Ship operating guidance and keep the module map complete
+writes: README.md, docs/goals/modules.json, docs/product/prd.md, docs/product/features/portfolio.md, docs/architecture/methodology.md, docs/architecture/repository-standard.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/tests/test_rules.py
+reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, docs/goals/modules.json, docs/product/prd.md, docs/product/features/portfolio.md, docs/runbooks/factory.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/docs.py, README.md
+tests-may-change: install/skills/execution-methodology/tests/test_rules.py
+gate: python3 -B -m unittest discover -s install/skills/execution-methodology/tests -t install/skills/execution-methodology/tests -p 'test_rules.py' && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_size.py' && cd install && ./install.sh --dry-run && ./verify.sh --no-suites
+needs: T5
+AC1–AC6. Update README Current state and components, PRD, portfolio, architecture and runbook,
+install notes and on-demand reference. Give a local binding example, a session reconnect and
+interruption recovery, project fairness and limits, time windows, token units and missing data.
+Describe reviewing nested checks without dropping required gates and comparing one practice
+weekly. Append the next decision. Preserve seven sections and existing ceilings. Grow only
+the map with modules covering the new files and their dependencies. Add
+test_session_factory_operating_contract in test_rules.py. Retain generated navigation and
+all previous checks. No product details, personal paths, automatic registration or new authority.
+
+## Decisions
+
+- 2026-12-13 planning: the founder authorized a local approval tag after review and checks,
+  and the built-in read-only Codex GPT-6.3 Astra medium reviewer for all three S-13 stages.
+  Record the same-vendor exception privately. Preserve shipped reviewer policy.
+- 2026-12-13 planning: bind one clean command per local tool instance. Keep the existing
+  heavy lock and one slot. Automatic desktop wake, tuning slot count and modifying consumer
+  plans wait for separate evidence and scope (default).
+- 2026-12-13 planning: use focused task gates for new modules and the existing cost tests,
+  installer rehearsal for T5 and contract checks for T6. Grow the map only after its tests
+  ship. The planning gate passed 44 tests in 2 seconds (default).
+
+## Parked
