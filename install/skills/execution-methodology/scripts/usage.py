@@ -182,6 +182,8 @@ def codex_usage(home, owns, start):
             continue
         is_review = auto_review(meta)
         previous, covered = dict.fromkeys(METRICS, 0), dict.fromkeys(METRICS, 0)
+        legacy = dict.fromkeys(METRICS, 0)
+        pending = None
         interval_ids = set()
         hit = review_hit = False
         for row in records(path):
@@ -204,23 +206,34 @@ def codex_usage(home, owns, start):
                     responses[ident] = prior[0], prior[1], True
                 if not repeated and ident not in interval_ids:
                     interval_ids.add(ident)
-                    add_tokens(covered, values)
+                    # A matching response can be written just after its counter. Only
+                    # compare the next response, using the fields known on both rows.
+                    if current is None and pending is not None and all(
+                            pending[k] is None or values[k] is None or pending[k] == values[k] for k in METRICS):
+                        pending = None
+                    else:
+                        add_tokens(covered, values)
                 hit |= inside
                 review_hit |= inside and review
+            if current is not None:
+                hit |= inside
+                review_hit |= inside and is_review
+            if repeated or (current is None and values is None):
+                continue
+            if pending is not None:
+                add_tokens(legacy, pending)
+                pending = None
             if current is None:
                 continue
-            hit |= inside
-            review_hit |= inside and is_review
-            if repeated:  # Repeated notifications leave the interval open.
-                continue
-            if inside:
-                growth = residual(current, previous, covered)
-                add_tokens(total, growth)
-                if is_review:
-                    add_tokens(reviews, growth)
+            pending = residual(current, previous, covered) if inside else None
             previous = current
             covered = dict.fromkeys(METRICS, 0)
             interval_ids.clear()
+        if pending is not None:
+            add_tokens(legacy, pending)
+        add_tokens(total, legacy)
+        if is_review:
+            add_tokens(reviews, legacy)
         files += hit
         review_files += review_hit
     for stamp, values, review in responses.values():

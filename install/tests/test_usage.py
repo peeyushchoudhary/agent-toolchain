@@ -145,3 +145,34 @@ class UsageTest(unittest.TestCase):
             data = json.loads(result.stdout)
             self.assertEqual(data["claude"], dict.fromkeys(expected["claude"]))
             self.assertEqual(data["codex"], {**totals(3, None, 2, None, 1), "auto_review": None})
+
+    def codex_totals(self, *events):
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        with tempfile.TemporaryDirectory(prefix="usage-fixture-") as scratch:
+            stamp = repo.git("log", "-1", "--format=%cI")
+            codex = Path(scratch) / "codex"
+            jsonl(codex / "sessions" / "rollout.jsonl", [
+                {"type": "session_meta", "payload": {"cwd": str(repo.dir)}},
+                *({"timestamp": stamp, **event} for event in events),
+            ])
+            result = repo.goal("cost", "--json", HOME=scratch, CODEX_HOME=str(codex))
+            self.assertEqual((result.returncode, result.stderr), (0, ""), result.stderr)
+            return json.loads(result.stdout)["codex"]
+
+    def test_counter_precedes_matching_response(self):
+        values = {"input_tokens": 30, "cached_input_tokens": 12, "output_tokens": 7, "reasoning_output_tokens": 3}
+        counter = {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": values}}}
+        response = {"type": "token_usage_record", "payload": {
+            "response_id": "first", "model": "codex-auto-review", "usage": values}}
+        totals = self.codex_totals(counter, response)
+        self.assertEqual({key: totals[key] for key in values}, values)
+        self.assertEqual(totals["auto_review"]["gross_tokens"], 37)
+        self.assertEqual(totals["uncached_tokens"], 25)
+
+        # Legacy growth after a late response must still count, even with missing counter subsets.
+        later = {"type": "event_msg", "payload": {"type": "token_count", "info": {
+            "total_token_usage": {"input_tokens": 35, "output_tokens": 8}}}}
+        totals = self.codex_totals(counter, counter, response, later)
+        self.assertEqual(totals["gross_tokens"], 43)
+        self.assertIsNone(totals["cached_input_tokens"])
