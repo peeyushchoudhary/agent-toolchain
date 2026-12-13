@@ -19,7 +19,7 @@ and existing dependencies. No live adoption, new settings, privilege changes or 
 
 ## Tasks
 
-### [ ] T1 — Queue exact-tree checks fairly across independent project sessions
+### [x] T1 — Queue exact-tree checks fairly across independent project sessions
 writes: install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/gate.py, install/tests/test_jobs.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, docs/runbooks/factory.md#coordination-under-load
 gate: python3 -B -m unittest discover -s install/tests -p test_jobs.py && cd install/skills/execution-methodology/tests && python3 -B -m unittest test_gate
@@ -130,5 +130,7 @@ all previous checks. No product details, personal paths, automatic registration 
   Retire only explicitly idle verified targets. No live project cleanup (default).
 
 - 2026-12-13 T2: Use inclusive ref time, null for unavailable measures and legacy slug matching when a Claude record has no checkout (default).
+
+- 2026-12-13 T1: Use a private existing state directory, a 100 ms worker wait outside the lock and join identical submissions (default).
 
 ## Parked

@@ -345,7 +345,7 @@ def load_baseline(root, goal, cmd, runs=None) -> dict:
     return entry if isinstance(entry, dict) else {}
 
 
-def evaluate(root, cmd, goal, count_none, junit, label, runs=None, load_before=None):
+def evaluate(root, cmd, goal, count_none, junit, label, runs=None, load_before=None, *, integrity=None):
     """Run cmd and apply the failure rules. Return the result record (without tree fields) and the duration.
 
     A check or a module receipt (label "module") accepts Gradle's --rerun; other receipts need --rerun-tasks."""
@@ -399,6 +399,8 @@ def evaluate(root, cmd, goal, count_none, junit, label, runs=None, load_before=N
         reasons.append("the run changed the tree: HEAD moved (a commit, reset or checkout during the run)")
     if after != before:
         reasons.append("the run changed the working tree")
+    if integrity is not None and not integrity():
+        reasons.append("the queued checkout changed during the run")
     return {"command": cmd, "exit": code, "executed": executed, "failed": failed,
             "skipped": skipped, "suites": suites, "failures": failures, "new_failures": new,
             "baseline_failures": known, **readings, "finished_at": now(),
@@ -468,7 +470,8 @@ def cmd_check(args, root):
         return check_modules(args, root)
     goal = args.goal or active_goal(root, args.runs)
     before = git(root, "rev-parse", "-q", "--verify", "HEAD^{tree}", check=False)
-    res, duration = evaluate(root, args.cmd, goal, args.count == "none", args.junit, "check", args.runs)
+    res, duration = evaluate(root, args.cmd, goal, args.count == "none", args.junit, "check", args.runs,
+                             integrity=getattr(args, "integrity", None))
     res.pop("junit_passed"), res.pop("junit_executed")
     print(summary(res))
     tree = git(root, "rev-parse", "-q", "--verify", "HEAD^{tree}", check=False)
@@ -507,7 +510,8 @@ def cmd_receipt(args, root):
     tree = git(root, "rev-parse", "HEAD^{tree}")
     path = receipt_path(root, args.goal, tree, args.cmd, args.runs)
     old = read_receipt(path)
-    res, duration = evaluate(root, args.cmd, args.goal, args.count == "none", args.junit, args.name, args.runs)
+    res, duration = evaluate(root, args.cmd, args.goal, args.count == "none", args.junit, args.name, args.runs,
+                             integrity=getattr(args, "integrity", None))
     res.pop("junit_passed")
     res.update({"tree": tree, "name": args.name, **rerun_fields(old)})
     reference = junit_reference(old)
@@ -785,7 +789,7 @@ def cmd_baseline(args, root):
     return 0
 
 
-def main(argv=None):
+def main(argv=None, *, integrity=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="action", required=True)
     for name in ("check", "receipt", "baseline"):
@@ -812,6 +816,7 @@ def main(argv=None):
     p.add_argument("--cmd", help="the full gate command (default: the map's replaces)")
     p.add_argument("--runs", help="the .runs directory to use (default: <root>/.runs)")
     args = ap.parse_args(argv)
+    args.integrity = integrity
     if getattr(args, "rerun_failed", None) is not None and args.modules is not None or \
             getattr(args, "cause", None) is not None and getattr(args, "rerun_failed", None) is None:
         print("gate.py: --rerun-failed takes --cmd, not --modules, and --cause needs --rerun-failed", file=sys.stderr)
