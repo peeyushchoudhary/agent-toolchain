@@ -176,3 +176,14 @@ class UsageTest(unittest.TestCase):
         totals = self.codex_totals(counter, counter, response, later)
         self.assertEqual(totals["gross_tokens"], 43)
         self.assertIsNone(totals["cached_input_tokens"])
+
+    def test_duplicate_after_counter_preserves_legacy_growth(self):
+        values = {"input_tokens": 30, "cached_input_tokens": 10, "output_tokens": 8, "reasoning_output_tokens": 2}
+        response = {"type": "token_usage_record", "payload": {
+            "response_id": "repeated", "model": "codex-auto-review", "usage": values}}
+        counter = {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": values}}}
+        later = {"input_tokens": 35, "cached_input_tokens": 12, "output_tokens": 9, "reasoning_output_tokens": 3}
+        legacy = {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": later}}}
+        totals = self.codex_totals(response, counter, response, legacy)
+        self.assertEqual({key: totals[key] for key in later}, later)
+        self.assertEqual(totals["auto_review"]["gross_tokens"], 38)
