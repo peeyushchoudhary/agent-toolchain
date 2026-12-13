@@ -105,9 +105,13 @@ The JSON omits paths and branches and distinguishes unavailable roots from Git e
 python3 -B "$factory_scripts/workspaces.py" audit "${first_root:?}" "${second_root:?}"
 ```
 
-After local integration, run retirement from the integrating checkout. Set `factory_worktree`
-privately to the recorded builder or sample path and `factory_worktree_head` to its full expected
-commit from the ownership record. Preview one target first.
+Audit counts legacy records. Retirement requires the private registration marker created
+when `goal.py own` first records a path. Repeating `own` cannot restore missing proof.
+If one linked worktree contains another, retirement keeps both.
+
+After integration, preview one target from the integrating checkout. Set `factory_worktree`
+privately to the recorded builder or sample path and `factory_worktree_head` to its full
+commit from the ownership record.
 
 ```bash
 python3 -B "$factory_scripts/workspaces.py" retire --goal G-1 \

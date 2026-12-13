@@ -14,7 +14,8 @@ from types import SimpleNamespace
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
-from goal import append_record, contains, git_try, now, worktree_record  # noqa: E402
+from goal import (append_record, contains, file_type, git_try, now, ownership_marker,  # noqa: E402
+                  worktree_admin, worktree_record)
 from usage import when  # noqa: E402
 
 OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
@@ -34,13 +35,6 @@ def git(root, *args):
 
 def git_path(root, *args):
     return Path(os.fsdecode(git(root, "rev-parse", *args).removesuffix(b"\n"))).resolve()
-
-
-def file_type(path):
-    try:
-        return stat.S_IFMT(path.lstat().st_mode)
-    except FileNotFoundError:
-        return None
 
 
 def worktrees(root):
@@ -95,11 +89,11 @@ def outstanding(path):
         if not isinstance(row, dict) or not isinstance(row.get("path"), str) or not Path(row["path"]).is_absolute():
             raise ValueError("invalid ownership path")
         recorded = Path(row["path"])
-        if set(row) == {"path", "head", "branch", "at"} and (owned_at := when(row["at"])):
+        if set(row) == {"path", "head", "branch", "at"} and when(row["at"]):
             if not isinstance(row["head"], str) or not OID.fullmatch(row["head"]) or (
                     row["branch"] is not None and not isinstance(row["branch"], str)):
                 raise ValueError("invalid ownership identity")
-            entries.setdefault(recorded, []).append((row["head"], row["branch"], owned_at))
+            entries.setdefault(recorded, []).append(row)
         elif ("removed" in row and set(row) <= {"path", "removed", "branch_removed", "reason", "reconciliation"}
               and all(isinstance(value, str) for value in row.values())):
             # Older clients combined worktree and branch removal, sometimes with an audit note.
@@ -189,23 +183,6 @@ def audit(roots):
     return exit_code
 
 
-def admin_dir(common, path):
-    """Find the one Git registration that points back to the requested checkout."""
-    registrations = common / "worktrees"
-    if file_type(registrations) != stat.S_IFDIR:
-        raise Retained("missing or unsafe worktree administration")
-    matches = []
-    for admin in registrations.iterdir():
-        pointer = admin / "gitdir"
-        if file_type(admin) == stat.S_IFDIR and file_type(pointer) == stat.S_IFREG:
-            dest = Path(os.fsdecode(pointer.read_bytes().removesuffix(b"\n")))
-            if (admin / dest).resolve() == path / ".git":
-                matches.append(admin)
-    if len(matches) != 1:
-        raise Retained("ambiguous worktree registration")
-    return matches[0]
-
-
 def tree_entries(root, head):
     entries = {}
     for line in git(root, "ls-tree", "--full-tree", "-r", "-z", head).split(b"\0")[:-1]:
@@ -263,23 +240,25 @@ def retire(args, cwd):
         raise Retained("locked or holds a nested worktree")
     ledger = worktree_record(SimpleNamespace(root=root, goal=args.goal))
     owned = outstanding(ledger).get(path, [])
-    if target["head"] != args.head or len(owned) != 1 or owned[0][:2] != (args.head, target["branch"]):
+    if (target["head"] != args.head or len(owned) != 1 or owned[0]["head"] != args.head
+            or owned[0]["branch"] != target["branch"]):
         raise Retained("no unique matching ownership record")
+    admin = worktree_admin(common, path)
+    if admin is None:
+        raise Retained("missing or ambiguous worktree registration")
+    marker = ownership_marker(admin, args.goal, owned[0])
+    if file_type(marker) != stat.S_IFREG or marker.stat().st_size:
+        raise Retained("missing or invalid registration marker")
     ancestry = git_try(root, "merge-base", "--is-ancestor", args.head, head)
     if ancestry.returncode == 1:
         raise Retained("worktree HEAD is outside integrating HEAD")
     ancestry.check_returncode()
 
-    admin = admin_dir(common, path)
     if file_type(admin / "modules") is not None:
         raise Retained("submodule administration")
     if any(file_type(admin / name) is not None for name in (
             "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply", "rebase-merge", "sequencer")):
         raise Retained("unfinished Git operation")
-    # The ledger's own timestamp has second precision. Its last write can give a tighter bound.
-    born = getattr(admin.stat(), "st_birthtime", None)
-    if born is not None and born > min(owned[0][2].timestamp() + 1, ledger.stat().st_mtime):
-        raise Retained("worktree registration was created after ownership was recorded")
     index_git = ("--git-dir", str(admin))
     admin_common = git(root, *index_git, "rev-parse", "--path-format=absolute", "--git-common-dir")
     actual_head = git(root, *index_git, "rev-parse", "--verify", "HEAD^{commit}").strip().decode("ascii")

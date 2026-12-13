@@ -1,22 +1,67 @@
 """Offline inventory and targeted retirement with real Git worktrees and ownership records."""
 from __future__ import annotations
 
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 SKILL = Path(__file__).resolve().parents[1] / "skills" / "execution-methodology"
 sys.path.insert(0, str(SKILL / "tests"))
 from fixtures.goal_fixture import Repo, env  # noqa: E402
 
 WORKSPACES = SKILL / "scripts" / "workspaces.py"
+sys.path.insert(0, str(WORKSPACES.parent))
+import workspaces  # noqa: E402
 
 
 class WorkspacesTest(unittest.TestCase):
+    def test_replaced_checkout_without_birthtime_is_retained(self):
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        checkout = repo.path(".claude/worktrees/builder")
+        repo.git("worktree", "add", "-q", "-b", "builder", str(checkout))
+        own = ("own", "--goal", "F-9", str(checkout))
+        self.assertEqual(repo.goal(*own).returncode, 0)
+        ledger = repo.path(".runs/F-9/worktrees.jsonl")
+        before = ledger.read_bytes()
+        args = ["retire", "--goal", "F-9", "--head", repo.git("rev-parse", "HEAD")]
+        real_stat = Path.stat
+
+        def without_birthtime(path, *args, **kwargs):
+            # Keep only the portable stat fields, even on filesystems that report birth time.
+            return os.stat_result(tuple(real_stat(path, *args, **kwargs)))
+
+        def retire(code, *flags):
+            output = io.StringIO()
+            with patch.dict(os.environ, env()), patch.object(Path, "cwd", return_value=repo.dir), \
+                    patch.object(Path, "stat", without_birthtime), redirect_stdout(output):
+                result = workspaces.main([*args, *flags, str(checkout)])
+            self.assertEqual(result, code, output.getvalue())
+
+        retire(0)
+        ledger.write_text(json.dumps(dict(json.loads(before), at="2000-01-01T00:00:00Z")) + "\n")
+        retire(1)
+        ledger.write_bytes(before)
+        retire(0)
+        repo.git("worktree", "remove", str(checkout))
+        repo.git("worktree", "add", "-q", str(checkout), "builder")
+        self.assertEqual(repo.goal(*own).returncode, 0)
+        audit = repo.run(WORKSPACES, "audit", str(repo.dir))
+        self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+        self.assertEqual(json.loads(audit.stdout)[0]["recorded"], 1)
+        retire(1, "--apply", "--idle")
+        retire(1)
+        self.assertTrue((checkout / ".git").is_file())
+        self.assertEqual(ledger.read_bytes(), before)
+
     def test_owned_nested_checkout_is_retained(self):
         repo = Repo()
         self.addCleanup(repo.cleanup)
@@ -146,10 +191,8 @@ class WorkspacesTest(unittest.TestCase):
         retire(reused)
         repo.git("worktree", "remove", str(reused))
         repo.git("worktree", "add", "-q", str(reused), reused.name)
-        reused_admin = Path(git(reused, "rev-parse", "--absolute-git-dir"))
-        if getattr(reused_admin.stat(), "st_birthtime", 0) > ledger.stat().st_mtime:
-            retire(reused, "--apply", "--idle", code=1)
-            self.assertTrue(reused.is_dir())
+        retire(reused, "--apply", "--idle", code=1)
+        self.assertTrue(reused.is_dir())
 
         repo.write("-[file]\n.txt", "integrated\n")
         repo.commit("integrate only the addition")

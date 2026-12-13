@@ -66,8 +66,9 @@ stays in git and its tags.
 Private root lists, launch evidence, review output, worktree ownership and saved reports stay
 in ignored `.runs/`, outside generated navigation. Shared job state belongs in an absolute,
 user-owned mode 0700 directory outside checkouts and Git metadata. Audit supplied roots offline.
-The checkout ownership record and integrated HEAD govern targeted retirement. Keep retained
-paths intact while their owner reviews the reason. See the
+Targeted retirement checks the integrated HEAD and matches the ownership record to a private
+marker in Git's worktree administration directory. Audits count legacy records. Retirement
+keeps unmarked worktrees and both linked checkouts when one contains the other. See the
 [worktree procedure](../runbooks/factory.md#retire-an-integrated-worktree).
 Source verification precedes adoption. Shared installed parity and each checkout's
 compatibility, guards and workflow checks are separate operations in the

@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gate import git, module_key, read_receipt, receipt_path  # noqa: E402
+from gate import cmd_hash, git, module_key, read_receipt, receipt_path  # noqa: E402
 import modmap  # noqa: E402
 import migrations  # noqa: E402
 import usage  # noqa: E402
@@ -1332,6 +1332,31 @@ def append_record(path, row):
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
 
+def file_type(path):
+    try:
+        return stat.S_IFMT(path.lstat().st_mode)
+    except FileNotFoundError:
+        return None
+
+def worktree_admin(common, path):
+    """Find the one Git registration that points back to the requested checkout."""
+    registrations = common / "worktrees"
+    if file_type(registrations) != stat.S_IFDIR:
+        return None
+    matches = []
+    for admin in registrations.iterdir():
+        pointer = admin / "gitdir"
+        if file_type(admin) == stat.S_IFDIR and file_type(pointer) == stat.S_IFREG:
+            dest = Path(os.fsdecode(pointer.read_bytes().removesuffix(b"\n")))
+            if (admin / dest).resolve() == path / ".git":
+                matches.append(admin)
+    return matches[0] if len(matches) == 1 else None
+
+def ownership_marker(admin, goal, row):
+    """Git discards this private marker with the registration. Bind it to the goal and full own row."""
+    digest = cmd_hash(json.dumps([goal, row], sort_keys=True))
+    return admin / f"factory-own-{digest}"
+
 def cmd_own(ctx, a):
     path, cwd = os.path.realpath(a.path), Path(os.path.realpath(os.getcwd()))
     wt = next((w for w in worktrees(ctx.root)[1:] if w["path"] == path and not contains(path, cwd)), None)
@@ -1339,7 +1364,13 @@ def cmd_own(ctx, a):
         raise PlanError(f"{path} is not a linked worktree of this repository")
     record = worktree_record(ctx)
     if not any(r.get("path") == path and "at" in r for r in records(record)):  # a path keeps its first entry
-        append_record(record, {"path": path, "branch": wt["branch"], "head": wt["head"], "at": now()})
+        common = Path(git(ctx.root, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve()
+        admin = worktree_admin(common, Path(path))
+        if admin is None:
+            raise PlanError("missing or ambiguous worktree registration")
+        row = {"path": path, "branch": wt["branch"], "head": wt["head"], "at": now()}
+        ownership_marker(admin, ctx.goal, row).touch(mode=0o600, exist_ok=False)
+        append_record(record, row)
     print(f"own: {path} ({wt['branch'] or 'detached'})")
     return 0
 

@@ -52,9 +52,11 @@ keeps goal-scoped queue history separate from the current checkout's check histo
 labels repository-wide token usage separately. A rolling window compares wait and runtime
 in seconds and same-tree digests flag possible repeats for inspection.
 
-`workspaces.py audit` reads linked checkouts for explicitly supplied roots offline. Local
-retirement checks the outstanding ownership record and ancestry against the integrating
-checkout's HEAD. Staged-only entries must match the integrated tree, including deletions.
+`workspaces.py audit` inventories selected roots offline, including legacy ownership records.
+At first ownership, `goal.py own` marks the Git registration with a digest of the goal and
+record. Retirement requires that marker and checks ancestry against the integrating HEAD.
+It keeps both linked checkouts when one contains the other. Staged-only entries must match
+the integrated tree, including deletions.
 A missing prunable checkout requires an unchanged administrative index. Apply rechecks the
 target and requires explicit idleness. Branches are preserved and D34's post-merge workflow
 retains its own rules. See the [local procedures](../runbooks/factory.md#retire-an-integrated-worktree).

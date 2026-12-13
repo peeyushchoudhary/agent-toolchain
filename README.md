@@ -66,7 +66,9 @@ The animation shows the direct workflow with illustrative timing.
 For opt-in queueing, share one local heavy slot across projects and bind a check to a clean Git
 tree. Submit once through a local session, then reconnect to retrieve its result. Use the private
 report to review waiting and possible repeat checks. Audit linked worktrees and preview one
-retirement after integration. [Session checks](docs/runbooks/factory.md#session-bound-checks) ·
+retirement after integration. Retirement keeps legacy checkouts without a registration marker.
+If one linked worktree contains another, it keeps both.
+[Session checks](docs/runbooks/factory.md#session-bound-checks) ·
 [Worktree retirement](docs/runbooks/factory.md#retire-an-integrated-worktree)
 
 ## Product requirements
