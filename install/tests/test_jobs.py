@@ -107,6 +107,30 @@ class JobsTest(unittest.TestCase):
     def release(self, job):
         (self.scratch / f"release-{job}").touch()
 
+    def test_changed_repository_binding_before_admission(self):
+        gitfile = self.side / ".git"
+        original = gitfile.read_text()
+        replacement = f"gitdir: {self.second.path('.git')}\n"
+        self.assertEqual(self.first.tree(), self.second.tree())
+
+        with (self.state / "heavy.lock").open("a") as heavy:
+            fcntl.flock(heavy, fcntl.LOCK_EX)
+            waiting = self.queued(self.side, "waiting", kind="full_gate")
+            gitfile.write_text(replacement)
+            self.assertEqual(self.first.git("-C", str(self.side), "status", "--porcelain"), "")
+        self.assertEqual(json.loads(self.finish(waiting, 2))["state"], "stale")
+        self.assertFalse((self.side / ".runs").exists())
+
+        gitfile.write_text(original)
+        self.assertEqual(self.status(self.side, "waiting")["state"], "stale")
+        running = self.launch(self.side, *self.invocation("running", self.holder("running"), kind="full_gate"))
+        self.wait_for((self.scratch / "running").exists)
+        gitfile.write_text(replacement)
+        self.release("running")
+        self.assertEqual(json.loads(self.finish(running, 2))["state"], "stale")
+        (receipt,) = (self.side / ".runs/F-9/receipts").glob("*.json")
+        self.assertEqual(json.loads(receipt.read_text())["verdict"], "FAIL")
+
     def test_fair_session_jobs(self):
         first, second = self.first.dir, self.second.dir
         legacy = self.launch(second, str(SKILL / "scripts" / "gate.py"), "check", "--goal", "F-9",

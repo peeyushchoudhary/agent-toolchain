@@ -252,14 +252,24 @@ def run_result(queue, job, row):
 
 
 def run_gate(queue, args, row):
-    before = tracked_files(queue.root, row["tree"])
+    def bound_files():
+        # Resolve Git's current checkout and common directory even when the tree still matches.
+        try:
+            current = Queue(queue.path)
+        except (OSError, RuntimeError):
+            return None
+        if current.project != row["project"] or current.checkout != row["checkout"]:
+            return None
+        return tracked_files(current.root, row["tree"])
+
+    before = bound_files()
     if before is None:
         return "stale"
     intact = None
 
     def integrity():
         nonlocal intact
-        intact = tracked_files(queue.root, row["tree"]) == before
+        intact = bound_files() == before
         return intact
 
     if args.kind == "check":
