@@ -1,0 +1,159 @@
+"""Offline inventory and targeted retirement with real Git worktrees and ownership records."""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[1] / "skills" / "execution-methodology"
+sys.path.insert(0, str(SKILL / "tests"))
+from fixtures.goal_fixture import Repo, env  # noqa: E402
+
+WORKSPACES = SKILL / "scripts" / "workspaces.py"
+
+
+class WorkspacesTest(unittest.TestCase):
+    def test_retire_only_integrated_worktree(self):
+        repo, other = Repo(), Repo()
+        self.addCleanup(repo.cleanup)
+        self.addCleanup(other.cleanup)
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        root = Path(scratch.name).resolve()
+        base = repo.git("rev-parse", "HEAD")
+        ledger = repo.path(".runs/F-9/worktrees.jsonl")
+
+        def builder(name, project=repo, *, parent=root, own=True):
+            path = parent / name
+            project.git("worktree", "add", "-q", "-b", name, str(path))
+            if own:
+                result = project.goal("own", "--goal", "F-9", str(path))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return path
+
+        def git(path, *args):
+            return repo.git("-C", str(path), *args)
+
+        def retire(path, *flags, code=0, head=base, cwd=repo.dir):
+            result = subprocess.run([sys.executable, str(WORKSPACES), "retire", "--goal", "F-9",
+                                     "--head", head, *flags, str(path)], cwd=cwd, env=env(),
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            return result
+
+        staged = builder("private-staged")
+        (staged / "-[file]\n.txt").write_text("integrated\n")
+        git(staged, "add", "--", "-[file]\n.txt")
+        git(staged, "rm", "-q", "tests/test_a.py")
+        ignored = builder("private-ignored")
+        (ignored / ".runs").mkdir()
+        (ignored / ".runs" / "local").write_text("keep ignored evidence\n")
+        untracked = builder("private-untracked")
+        (untracked / "local").write_text("keep untracked work\n")
+        locked = builder("private-locked")
+        repo.git("worktree", "lock", str(locked))
+        parent = builder("private-parent")
+        nested = builder("private-nested", parent=parent, own=False)
+        clean = builder("private-clean", other)
+        unowned = builder("private-unowned", own=False)
+        gone = builder("private-gone")
+        gone_changed = builder("private-gone-changed")
+        git(gone_changed, "rm", "-q", "tests/test_a.py")
+        for path in (gone, gone_changed):
+            shutil.rmtree(path)
+        reused = builder("private-reused")
+
+        repo.git("remote", "add", "origin", "blocked://fixture")
+        before = ledger.read_bytes()
+        index = git(staged, "rev-parse", "--path-format=absolute", "--git-path", "index")
+        index_before = Path(index).read_bytes()
+        result = repo.run(WORKSPACES, "audit", str(other.dir), str(root / "absent"), str(repo.dir),
+                          GIT_DIR=str(other.path(".git")))
+        self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout + result.stderr)
+        first, absent, last = json.loads(result.stdout)
+        self.assertEqual([(r["slot"], r["state"]) for r in (first, absent, last)],
+                         [(1, "ok"), (2, "unavailable"), (3, "ok")])
+        self.assertEqual((first["live"], first["recorded"]), (1, 1))
+        self.assertEqual({key: last[key] for key in
+                          ("live", "missing", "recorded", "unrecorded", "dirty", "ignored", "locked", "nested")},
+                         {"live": 8, "missing": 2, "recorded": 8, "unrecorded": 2, "dirty": 3,
+                          "ignored": 1, "locked": 1, "nested": 1})
+        self.assertNotIn(str(root), result.stdout)
+        self.assertNotIn("private-", result.stdout)
+        self.assertEqual(ledger.read_bytes(), before)
+        self.assertEqual(Path(index).read_bytes(), index_before)
+
+        broken = root / "private-broken"
+        broken.mkdir()
+        (broken / ".git").write_text("gitdir: absent\n")
+        result = repo.run(WORKSPACES, "audit", str(broken), str(other.dir))
+        self.assertEqual((result.returncode, result.stderr), (2, ""), result.stdout + result.stderr)
+        self.assertEqual([row["state"] for row in json.loads(result.stdout)], ["git_error", "ok"])
+        self.assertNotIn("private-", result.stdout)
+
+        retire(reused)
+        repo.git("worktree", "remove", str(reused))
+        repo.git("worktree", "add", "-q", str(reused), reused.name)
+        reused_admin = Path(git(reused, "rev-parse", "--absolute-git-dir"))
+        if getattr(reused_admin.stat(), "st_birthtime", 0) > ledger.stat().st_mtime:
+            retire(reused, "--apply", "--idle", code=1)
+            self.assertTrue(reused.is_dir())
+
+        repo.write("-[file]\n.txt", "integrated\n")
+        repo.commit("integrate only the addition")
+        retire(staged, code=1)
+        repo.git("rm", "-q", "tests/test_a.py")
+        repo.commit("integrate the deletion")
+        retire(staged)
+        retire(staged, "--apply", code=2)
+        self.assertEqual(ledger.read_bytes(), before)
+        (staged / "emit.py").write_text("unstaged after preview\n")
+        retire(staged, "--apply", "--idle", code=1)
+        git(staged, "restore", "emit.py")
+        git(staged, "update-index", "--assume-unchanged", "emit.py")
+        retire(staged, "--apply", "--idle", code=1)
+        git(staged, "update-index", "--no-assume-unchanged", "emit.py")
+
+        alias = root / "alias"
+        alias.symlink_to(staged, target_is_directory=True)
+        for path in (repo.dir, alias, ignored, untracked, locked, parent, nested, unowned, clean, gone_changed):
+            with self.subTest(path=path.name):
+                retire(path, "--apply", "--idle", code=1)
+        retire(staged, "--apply", "--idle", code=1, cwd=staged)
+        retire(staged, "--apply", "--idle", code=1, cwd=unowned)
+        self.assertEqual(ledger.read_bytes(), before)
+        retire(staged, "--apply", "--idle")
+        self.assertFalse(staged.exists())
+        retire(staged, "--apply", "--idle", code=1)
+        retire(gone)
+        retire(gone, "--apply", "--idle")
+        listed = repo.git("worktree", "list", "--porcelain", "-z")
+        self.assertNotIn(f"worktree {gone}\0", listed)
+        self.assertIn(f"worktree {gone_changed}\0", listed)
+        self.assertEqual((ignored / ".runs/local").read_text(), "keep ignored evidence\n")
+        self.assertEqual((untracked / "local").read_text(), "keep untracked work\n")
+        self.assertTrue(all(p.is_dir() for p in (locked, parent, nested, unowned, clean)))
+        for path in (staged, gone, gone_changed):
+            self.assertEqual(repo.git("rev-parse", f"refs/heads/{path.name}"), base)
+        removed = [json.loads(line) for line in ledger.read_bytes()[len(before):].splitlines()]
+        self.assertEqual([row["path"] for row in removed], [str(staged), str(gone)])
+        self.assertTrue(all(set(row) == {"path", "removed"} for row in removed))
+        repo.git("worktree", "add", "-q", str(staged), staged.name)
+        retire(staged, "--apply", "--idle", code=1)
+        self.assertTrue(staged.is_dir())
+
+        sample = root / "detached-sample"
+        other.git("worktree", "add", "-q", "--detach", str(sample))
+        result = other.goal("own", "--goal", "F-9", str(sample))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        retire(sample, "--apply", "--idle", cwd=other.dir, head=other.git("rev-parse", "HEAD"))
+        self.assertFalse(sample.exists())
+        self.assertTrue(clean.is_dir())
+
+
+if __name__ == "__main__":
+    unittest.main()

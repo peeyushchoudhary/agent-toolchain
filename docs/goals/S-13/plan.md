@@ -70,7 +70,7 @@ Add test_private_wait_report in test_report.py covering a fixed window, malforme
 cross-project and tree isolation, same-tree command and work-key matches, incomplete and
 unknown durations, windowed repository usage, privacy, no double counting and unchanged gate evidence. No log crawling.
 
-### [ ] T7 — Audit and retire verified idle worktrees after integration
+### [x] T7 — Audit and retire verified idle worktrees after integration
 writes: install/skills/execution-methodology/scripts/workspaces.py, install/tests/test_workspaces.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/tests/test_map.py
 gate: python3 -B -m unittest discover -s install/tests -p test_workspaces.py
@@ -132,5 +132,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T2: Use inclusive ref time, null for unavailable measures and legacy slug matching when a Claude record has no checkout (default).
 
 - 2026-12-13 T1: Use a private existing state directory, a 100 ms worker wait outside the lock and join identical submissions (default).
+
+- 2026-12-13 T7: Read the shared timestamp helper from usage after the integration gate caught its move. Use precise staged entries and registration age where available (default).
 
 ## Parked
