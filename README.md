@@ -61,7 +61,13 @@ No hosted CI or background scheduler is required.
 On systems with POSIX `flock`, give participating `gate.py` runs the same `--heavy-lock FILE`.
 Use an absolute path in a private directory outside all checkouts and Git metadata.
 `gate: DEFERRED` (exit 3) means the check never ran. **Retry it when the slot opens.**
-The animation shows event order with illustrative timing.
+The animation shows the direct workflow with illustrative timing.
+
+For opt-in queueing, share one local heavy slot across projects and bind a check to a clean Git
+tree. Submit once through a local session, then reconnect to retrieve its result. Use the private
+report to review waiting and possible repeat checks. Audit linked worktrees and preview one
+retirement after integration. [Session checks](docs/runbooks/factory.md#session-bound-checks) ·
+[Worktree retirement](docs/runbooks/factory.md#retire-an-integrated-worktree)
 
 ## Product requirements
 
@@ -141,8 +147,12 @@ The [installer source](install/) contains everything shipped to both coding envi
 
 | Entry point | Responsibility | Guide |
 |---|---|---|
-| [`goal.py`](install/skills/execution-methodology/scripts/goal.py) | Read portfolios, find ready tasks and check milestones and releases | [Workflow](docs/runbooks/factory.md) |
+| [`goal.py`](install/skills/execution-methodology/scripts/goal.py) | Read portfolios, find ready tasks, check milestones and releases, and report repository token usage | [Workflow](docs/runbooks/factory.md) |
 | [`gate.py`](install/skills/execution-methodology/scripts/gate.py) | Run checks, coordinate heavy work and record receipts | [Shared checks](docs/runbooks/factory.md#coordination-under-load) |
+| [`jobs.py`](install/skills/execution-methodology/scripts/jobs.py) | Queue an exact-tree heavy check and track its result | [Session checks](docs/runbooks/factory.md#session-bound-checks) |
+| [`session.py`](install/skills/execution-methodology/scripts/session.py) | Submit and retrieve one bound check over local stdio | [Session checks](docs/runbooks/factory.md#session-bound-checks) |
+| [`report.py`](install/skills/execution-methodology/scripts/report.py) | Compare private wait, runtime, possible repeats and token usage | [Weekly improvement](docs/runbooks/factory.md#weekly-improvement) |
+| [`workspaces.py`](install/skills/execution-methodology/scripts/workspaces.py) | Audit linked worktrees and retire one verified idle checkout | [Worktree retirement](docs/runbooks/factory.md#retire-an-integrated-worktree) |
 | [`SKILL.md`](install/skills/execution-methodology/SKILL.md) | Guide the chief through an approved goal | [Methodology](docs/architecture/methodology.md#shape) |
 | [`agents/`](install/skills/execution-methodology/agents/) | Pin the model and permissions for each builder, scout and reviewer | [Models and roles](install/skills/execution-methodology/references/roles.md) |
 

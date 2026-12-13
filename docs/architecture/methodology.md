@@ -1,8 +1,8 @@
 ---
-summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, the generated index, anchors, generated pointer files, the stale warning); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only review by the other vendor per stage, one guard, two founder touchpoints. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
+summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, index, anchors, generated pointers and stale warnings); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only review by the other vendor per stage, one guard, two founder touchpoints. Includes optional session checks, private reporting and worktree retirement. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
 read-when: Changing anything under `install/`, or asking how a goal runs, what v7 replaced, its risks or its rollback
 covers: [install/**]
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Agentic Factory and methodology v7.3
@@ -16,7 +16,8 @@ Agentic Factory coordinates local development and first-release preparation. The
 [D33](../decisions/decisions.md#d33--methodology-v73-a-test-module-map-picks-task-gates-composes-the-full-gate-and-retries-a-failed-module-once-s-7),
 [D34](../decisions/decisions.md#d34--post-merge-cleanup-the-chief-records-its-worktrees-and-removes-what-originmain-holds-s-8),
 [D35](../decisions/decisions.md#d35--the-pilot-and-its-stop-rule-have-ended-s-9), [D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)
-and [D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-builders-never-route-around-a-guard).
+[D38](../decisions/decisions.md#d38--the-module-map-may-grow-never-shrink-builders-never-route-around-a-guard)
+and [D44](../decisions/decisions.md#d44--session-bound-checks-and-local-worktree-retirement).
 
 ## Shape
 
@@ -33,6 +34,30 @@ Nonblocking POSIX flock covers execution and evidence updates. Never unlink the 
 Busy admission prints `gate: DEFERRED` and exits 3 before work or evidence changes.
 Retry after the holder finishes, checking surviving children after abnormal exit. Ordinary checks
 remain available. Required samples, retries, full gates and receipts retain their rules.
+
+`jobs.py` adds opt-in admission to the same single slot. A short scheduling lock protects the
+private ledger. At job boundaries release outranks normal and sample. Within a class the
+least recently admitted waiting repository goes first and each project is FIFO. Running
+jobs finish without preemption. Direct callers and higher priorities can delay queued work.
+Each job has a worker lease and binds repository, checkout, goal, session, job ID, tree and
+invocation. The worker checks the clean tree and tracked file identities at admission and
+before recording success. Tree drift and tracked edits, including an edit restored during
+the run, invalidate the result. A stopped running job blocks queued admission until an
+operator inspects descendants and acknowledges it.
+
+`session.py` exposes one explicit command binding over local MCP stdio. Accepted workers
+can outlive a connection. Status and bounded wait recover their private result using the
+original binding. The session label routes within the local user boundary. `report.py`
+keeps goal-scoped queue history separate from the current checkout's check history and
+labels repository-wide token usage separately. A rolling window compares wait and runtime
+in seconds and same-tree digests flag possible repeats for inspection.
+
+`workspaces.py audit` reads linked checkouts for explicitly supplied roots offline. Local
+retirement checks the outstanding ownership record and ancestry against the integrating
+checkout's HEAD. Staged-only entries must match the integrated tree, including deletions.
+A missing prunable checkout requires an unchanged administrative index. Apply rechecks the
+target and requires explicit idleness. Branches are preserved and D34's post-merge workflow
+retains its own rules. See the [local procedures](../runbooks/factory.md#retire-an-integrated-worktree).
 
 `goal.py launch --goal ID --milestone MID` checks the exact committed candidate and ignored
 `.runs/<id>/launch-<mid>.json`. It reports failed DONE rows, all parked tasks and evidence gaps.
@@ -116,9 +141,10 @@ Push, merge, deploy and publish require explicit founder authorization.
   its own worktree commits off the goal branch; and v6 measured a nested chief as spend without
   judgement. No launcher starts the session, and no loop or Stop hook restarts it (the installer
   registers none, and drops the one a v7.0 install wrote). Pushes pass the guard's pre-push hook and
-  the harness's own permission prompts. `goal.py cost` sums the input and
-  output tokens in each harness's local transcripts since the approval tag; the packet records it and
-  nothing enforces it.
+  the harness's own permission prompts. `goal.py cost` and the packet summarize recorded
+  input and output tokens across the repository's registered worktrees since the approval commit
+  time by default. `cost --json` adds cached input, reasoning where available and identifiable
+  Codex automatic review usage. Missing measurements are unknown. Usage is informational.
 - **Gate receipts.** `gate.py` records PASS or FAIL against the tree that ran. Both module and
   command children strip inherited `PYTEST_ADDOPTS`, `PYTEST_PLUGINS`, `PYTEST_XDIST_WORKER` and
   `PYTEST_XDIST_WORKER_COUNT`. Explicit command assignments, interpreter and unrelated environment

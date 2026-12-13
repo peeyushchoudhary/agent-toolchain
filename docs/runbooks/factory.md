@@ -1,8 +1,8 @@
 ---
-summary: Install shared instructions, adopt them per project, select local work, coordinate heavy checks and prepare first releases with manual authority. Compare one practice weekly using local evidence, including partial adoption and unknown timing.
+summary: Install shared instructions, adopt them per project, select local work, coordinate heavy checks, retire verified idle worktrees and prepare first releases with manual authority. Compare one practice weekly using private evidence, including partial adoption and unknown measurements.
 read-when: Adopting Agentic Factory, coordinating local projects or preparing a first release
 covers: []
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Local factory workflow
@@ -95,6 +95,39 @@ Record worktrees with `goal.py own --goal G-1 <path>`. Retain the four-builder c
 Use everyday development checks while another project's heavy check runs. Reserve extra isolation
 for hazardous release work.
 
+### Retire an integrated worktree
+
+Inventory selected repositories offline from any directory. Each input slot reports counts of live,
+missing or prunable, recorded or unrecorded, dirty, ignored, locked and nested linked worktrees.
+The JSON omits paths and branches and distinguishes unavailable roots from Git errors.
+
+```bash
+python3 -B "$factory_scripts/workspaces.py" audit "${first_root:?}" "${second_root:?}"
+```
+
+After local integration, run retirement from the integrating checkout. Set `factory_worktree`
+privately to the recorded builder or sample path and `factory_worktree_head` to its full expected
+commit from the ownership record. Preview one target first.
+
+```bash
+python3 -B "$factory_scripts/workspaces.py" retire --goal G-1 \
+  --head "${factory_worktree_head:?}" -- "${factory_worktree:?}"
+```
+
+`retire: eligible (preview)` means the current checks passed. Before applying, confirm that no
+session, job or child is using the target. Run the same command with `--apply --idle` before `--`
+to attest idleness and repeat every check. The tool verifies a unique ownership record matching
+path, HEAD and branch, and requires the target HEAD to be an ancestor of the integrating HEAD.
+For staged-only work, every changed index entry, including deletions, must match the integrated
+tree. A missing prunable checkout needs proof its administrative index is unchanged. Retirement
+acts on one registration and preserves branches.
+
+If you see `retire: retained` or an error, leave the target and its registration in place. Inspect
+the reason locally. Have its owner preserve any edits and ignored or untracked files before
+resolving the issue and previewing again. Treat unknown idleness as a reason to keep the target.
+Avoid force removal and blanket pruning. The existing [post-merge cleanup](../decisions/decisions.md#d34--post-merge-cleanup-the-chief-records-its-worktrees-and-removes-what-originmain-holds-s-8)
+continues to follow its own workflow.
+
 ## Coordination under load
 
 Choose one stable lock in a trusted private local directory outside all checkouts. All
@@ -122,6 +155,57 @@ the required gate after the holder finishes, giving a waiting release priority o
 Avoid busy polling. Keep required full samples, retries, E2E, migration proofs and review.
 The lock coordinates participating processes only. After abnormal exit inspect surviving children
 before retrying. Never unlink or replace the lock file while it is in use.
+
+### Session-bound checks
+
+For queued work, use the same `factory_state` for all participating projects. It must be an
+existing, user-owned mode 0700 directory with trusted parents, no symlinks and an absolute
+path outside all checkouts and Git metadata. The queue uses its `heavy.lock`, so there is still
+one participating heavy slot. At a job boundary release outranks normal, then sample.
+Within a class, the least recently admitted waiting repository goes next, with FIFO within each
+repository and class. There is no preemption or fairness guarantee against higher priorities
+or direct lock callers.
+
+From the intended clean checkout, give a local MCP stdio client this launch command and use
+that checkout as its working directory. Set `factory_gate` to the trusted literal gate command
+from the plan before launching. Keep the binding in private local notes.
+
+```bash
+factory_tree="$(git rev-parse 'HEAD^{tree}')"
+python3 -B "$factory_scripts/session.py" --state "${factory_state:?}" \
+  --goal G-1 --session local-1 --job check-1 --tree "${factory_tree:?}" \
+  --kind check --cmd="${factory_gate:?}" --priority normal
+```
+
+A binding fixes the repository, checkout, goal, session, job, full tree, command, kind, priority
+and optional `--work` key. Launch it explicitly for one intended command. The client sends no
+command in a tool call. Inspect raw logs locally in `.runs/`. Keep the checkout exclusively for the job. Use ordinary checks in your
+other worktree while it waits. The same binding is available synchronously via `jobs.py run`.
+Kinds `full_gate` and `e2e` record named receipts for literal commands. Use direct `gate.py` for
+focused edits, modules, baselines, custom options and recovery checks.
+
+After the MCP client initializes, call `factory_submit` without arguments. An identical
+submission returns the existing job. Use `factory_status` without arguments or `factory_wait`
+with integer `seconds` from 0–60. After disconnect, relaunch from the same checkout with the
+original binding, including the original tree and job ID, and use status or wait again. The
+accepted worker can finish after disconnect. Use a fresh job ID for a new attempt. A timeout
+can return a pending job. Verify `passed` with `current` true and inspect the required exact-tree
+gate evidence in `.runs/` before relying on it. A stale result is historical only. If submission
+returns an error, check status before trying again. `missing` means there is no recorded job for
+that binding.
+
+If a running job is interrupted, check for surviving children and confirm the worker and its
+descendants have stopped before acknowledging. Queued successors wait for acknowledgement.
+From any remaining checkout of the same repository, use the interrupted job's original IDs.
+
+```bash
+python3 -B "$factory_scripts/jobs.py" acknowledge --state "${factory_state:?}" \
+  --goal G-1 --session local-1 --job check-1
+```
+
+A stopped waiter needs no acknowledgement. Interruption never replays the job. Inspect the
+local evidence, restore a clean checkout and explicitly bind a new attempt if needed. Keep
+the stable lock and existing evidence during recovery.
 
 ## First launch and updates
 
@@ -192,6 +276,32 @@ accepted milestones, repairs, founder effort and heavy-check waiting. Gate `dura
 runtime. Waiting starts when ready work is deferred and ends at admission. Record those timestamps
 separately. Missing waiting time is unknown, never zero. Load readings cannot supply it.
 
+From a selected checkout, review its goal's private rolling report. The default window is seven
+days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML
+to ignored local storage. The report uses the same inclusive UTC cutoff for all its sections.
+
+```bash
+python3 -B "$factory_scripts/report.py" --state "${factory_state:?}" --goal G-1 --days 7 --html
+python3 -B "$factory_scripts/goal.py" cost --json --goal G-1
+```
+
+Queue history covers this goal across linked worktrees and tracks wait and runtime separately
+in seconds, including measurement coverage, medians, p95, failures and incomplete jobs. Check
+history comes from this checkout and can include the same runs. Compare the two views separately.
+For possible repeats, inspect same-tree command digests and optional shared work keys. Give
+related invocations the same non-sensitive `--work` key when they cover the same nested checks.
+Confirm the overlap in private commands and gate logs. Keep required samples, retries, full_gate,
+e2e, migration proofs and review even when nested checks overlap.
+
+The report's usage covers all goals across the repository's registered worktrees. `goal.py cost
+--json` uses the approval tag's commit time by default, or the inclusive commit time of
+`--since REF`. Usage counts tokens and transcripts. Gross tokens are input plus output.
+Cached input is already part of input, and reasoning tokens are part of output where available.
+Uncached tokens are gross minus cached input. Identifiable Codex automatic review is a subset
+of Codex usage. Recorded responses are deduplicated and legacy counter growth still counts
+where it adds usage. `null` or “Unknown” means unavailable. Check coverage before comparing
+weeks, and keep waiting time separate from time saved.
+
 This worked comparison is hypothetical. Its numbers illustrate decisions and are not measurements
 of this product. Projects A and B adopt the workflow. C remains blocked by incompatible local
 instructions and continues its existing workflow. Compare the same small work categories in both
@@ -217,7 +327,8 @@ observations support it, adjust it if evidence identifies a specific issue, or r
 raises repairs or founder effort. With sparse evidence keep observing. Fix serious regressions
 immediately. Unaffected projects continue their existing workflow.
 
-To revert optional coordination stop supplying the option after active runs finish. Keep the
-lock and all evidence. To revert instructions use the previous reviewed source, reconcile local
-edits, reinstall only with authorization and repeat parity and per-project checks. Do not overwrite
+To revert optional coordination, let queued and active workers finish, then stop submitting jobs
+and supplying the direct lock option. Keep the lock, private state and all evidence. To revert
+instructions use the previous reviewed source, reconcile local edits, reinstall only with
+authorization and repeat parity and per-project checks. Do not overwrite
 modified harness files. Product release decisions remain separate from practice changes.

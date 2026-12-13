@@ -2,7 +2,7 @@
 summary: How this repository applies the rules the skill's `references/repository.md` sets for every repository: where each kind of file belongs, from the contract and `install/` to the product, architecture, decision, runbook, goal and archive pages and the generated pointer files. Which pages are dated records, `docs/agents/lessons.md` among them where one exists, and which state only what is true now. What enforces the standard in `install/verify.sh`: `docs.py links`, the dangling-name check, `docs.py lint` and the always-loaded size ceiling. The product minimum is in the reference.
 read-when: Adding, moving or removing a file, or deciding where something belongs
 covers: [docs/**]
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # Repository standard
@@ -63,8 +63,13 @@ the examples in the [Codex runbook](../runbooks/codex.md).
 `docs/goals/modules.json` states the current map. Every other page states what is true now; history
 stays in git and its tags.
 
-Private root lists, launch evidence and review output stay in ignored `.runs/`, outside generated
-navigation. Source verification precedes adoption. Shared installed parity and each checkout's
+Private root lists, launch evidence, review output, worktree ownership and saved reports stay
+in ignored `.runs/`, outside generated navigation. Shared job state belongs in an absolute,
+user-owned mode 0700 directory outside checkouts and Git metadata. Audit supplied roots offline.
+The checkout ownership record and integrated HEAD govern targeted retirement. Keep retained
+paths intact while their owner reviews the reason. See the
+[worktree procedure](../runbooks/factory.md#retire-an-integrated-worktree).
+Source verification precedes adoption. Shared installed parity and each checkout's
 compatibility, guards and workflow checks are separate operations in the
 [factory runbook](../runbooks/factory.md).
 

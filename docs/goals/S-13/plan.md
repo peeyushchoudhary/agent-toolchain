@@ -92,7 +92,7 @@ both installations through stdio and local Git. Submit, wait, reconnect, check t
 receipt and inspect usage and report output. Exercise audit and retirement preview on a disposable checkout. Preserve all existing assertions, counts,
 rollback checks and fixtures. No credentials, provider traffic or real home changes.
 
-### [ ] T6 — Ship operating guidance for session checks and worktree cleanup
+### [x] T6 — Ship operating guidance for session checks and worktree cleanup
 writes: README.md, docs/product/prd.md, docs/product/features/portfolio.md, docs/architecture/methodology.md, docs/architecture/repository-standard.md, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/decisions/decisions.md, install/README.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/tests/test_rules.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, docs/goals/modules.json, docs/product/prd.md, docs/product/features/portfolio.md, docs/runbooks/factory.md, docs/architecture/methodology.md#shape, docs/architecture/repository-standard.md, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/references/factory.md, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/scripts/usage.py, install/skills/execution-methodology/scripts/workspaces.py, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/docs.py, README.md
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
@@ -143,5 +143,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T4: Use an inclusive rolling cutoff and separate queue and checkout summaries to avoid summing overlapping evidence (default).
 
 - 2026-12-13 T5: Use a held fixture lock, a distinct receipt command and synthetic worktree telemetry in both disposable installations (default).
+
+- 2026-12-13 T6: Keep the default priority normal and detailed client setup in the runbook to respect the short on-demand reference ceiling (default).
 
 ## Parked
