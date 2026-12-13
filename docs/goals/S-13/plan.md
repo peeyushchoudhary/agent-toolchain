@@ -21,6 +21,7 @@ and existing dependencies. No live adoption, new settings, privilege changes or 
 
 ### [x] T1 — Queue exact-tree checks fairly across independent project sessions
 writes: install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/gate.py, install/tests/test_jobs.py
+tests-may-change: install/tests/test_jobs.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, docs/runbooks/factory.md#coordination-under-load
 gate: python3 -B -m unittest discover -s install/tests -p test_jobs.py && cd install/skills/execution-methodology/tests && python3 -B -m unittest test_gate
 AC1, AC2. Implement jobs.py run and status per design plus jobs.py acknowledge with status
@@ -37,6 +38,7 @@ running workers, edit-and-restore, and recovery after checkout removal. Never au
 
 ### [x] T2 — Attribute model usage across worktrees
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/scripts/usage.py, install/tests/test_usage.py
+tests-may-change: install/tests/test_usage.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 gate: python3 -B -m unittest discover -s install/tests -p test_usage.py && cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.CostTest
 AC4. Implement cost --json per design. Share one aggregation path with human output and
@@ -71,7 +73,8 @@ cross-project and tree isolation, same-tree command and work-key matches, incomp
 unknown durations, windowed repository usage, privacy, no double counting and unchanged gate evidence. No log crawling.
 
 ### [x] T7 — Audit and retire verified idle worktrees after integration
-writes: install/skills/execution-methodology/scripts/workspaces.py, install/tests/test_workspaces.py
+writes: install/skills/execution-methodology/scripts/workspaces.py, install/skills/execution-methodology/scripts/goal.py, install/tests/test_workspaces.py, README.md, docs/architecture/methodology.md, docs/architecture/repository-standard.md, docs/runbooks/factory.md
+needs: T2
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/tests/test_map.py
 tests-may-change: install/tests/test_workspaces.py
 gate: python3 -B -m unittest discover -s install/tests -p test_workspaces.py
@@ -145,5 +148,16 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T5: Use a held fixture lock, a distinct receipt command and synthetic worktree telemetry in both disposable installations (default).
 
 - 2026-12-13 T6: Keep the default priority normal and detailed client setup in the runbook to respect the short on-demand reference ceiling (default).
+
+- 2026-12-13 T1 merge review R3, R4, R7 and R9: add regressions in the new queue suite.
+  Verify the checkout binding again, bound lock acquisition on status and reject duplicate
+  ledger keys. The optional integrity callback on gate.main and gate.evaluate checks tracked
+  identities before success is recorded. Direct callers retain their prior behavior (default).
+- 2026-12-13 T2 merge review R5, R6 and R8: extend the new usage suite for counter order,
+  repeated responses and ambiguous sibling slugs. Preserve previously counted usage (default).
+- 2026-12-13 T7 merge review R1 and R2: include goal.py after T2 to bind ownership to
+  the original Git registration across filesystems. Preserve old ledger records for audit.
+  Retain both sides of nested linked checkouts and update the affected operating guidance
+  with the registration requirement before T6 guidance is considered final (default).
 
 ## Parked
