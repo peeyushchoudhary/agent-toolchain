@@ -100,7 +100,10 @@ def outstanding(path):
                     row["branch"] is not None and not isinstance(row["branch"], str)):
                 raise ValueError("invalid ownership identity")
             entries.setdefault(recorded, []).append((row["head"], row["branch"], owned_at))
-        elif set(row) == {"path", "removed"} and isinstance(row["removed"], str):
+        elif ("removed" in row and set(row) <= {"path", "removed", "branch_removed", "reason", "reconciliation"}
+              and all(isinstance(value, str) for value in row.values())):
+            # Older clients combined worktree and branch removal, sometimes with an audit note.
+            # These records can only drop a claim, even if a directory still exists at this path.
             entries.pop(recorded, None)
         elif set(row) != {"path", "branch_removed"} or not isinstance(row["branch_removed"], str):
             raise ValueError("invalid ownership record")

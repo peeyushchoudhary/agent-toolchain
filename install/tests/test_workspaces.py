@@ -17,6 +17,29 @@ WORKSPACES = SKILL / "scripts" / "workspaces.py"
 
 
 class WorkspacesTest(unittest.TestCase):
+    def test_combined_removal_records_only_revoke_ownership(self):
+        repo = Repo()
+        self.addCleanup(repo.cleanup)
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        checkout = Path(scratch.name).resolve() / "worker"
+        repo.git("worktree", "add", "-q", "--detach", str(checkout))
+        self.assertEqual(repo.goal("own", "--goal", "F-9", str(checkout)).returncode, 0)
+        ledger = repo.path(".runs/F-9/worktrees.jsonl")
+        own = json.loads(ledger.read_text())
+        for extra in ({}, {"reason": "reconciled", "reconciliation": "offline"}):
+            with self.subTest(annotations=bool(extra)):
+                removed = dict(path=str(checkout), removed=own["at"], branch_removed=own["at"], **extra)
+                ledger.write_text(json.dumps(own) + "\n" + json.dumps(removed) + "\n")
+                audit = repo.run(WORKSPACES, "audit", str(repo.dir))
+                self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+                row, = json.loads(audit.stdout)
+                self.assertEqual((row["recorded"], row["unrecorded"]), (0, 1))
+                retire = repo.run(WORKSPACES, "retire", "--goal", "F-9", "--head", own["head"],
+                                  "--apply", "--idle", str(checkout))
+                self.assertEqual(retire.returncode, 1, retire.stdout + retire.stderr)
+                self.assertTrue(checkout.is_dir())
+
     def test_retire_only_integrated_worktree(self):
         repo, other = Repo(), Repo()
         self.addCleanup(repo.cleanup)
