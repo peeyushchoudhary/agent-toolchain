@@ -46,7 +46,7 @@ linked worktrees outside one another, duplicate response IDs, time boundaries, c
 and reasoning subsets, codex-auto-review, Claude, legacy before and after response records, malformed input and
 unrelated repositories. Do not change existing tests or review policy.
 
-### [ ] T3 — Connect a session to one explicitly bound background check
+### [x] T3 — Connect a session to one explicitly bound background check
 writes: install/skills/execution-methodology/scripts/session.py, install/tests/test_session.py
 reads: docs/goals/S-13/spec.md, docs/goals/S-13/design.md, install/skills/execution-methodology/scripts/jobs.py, install/tests/test_jobs.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py
 gate: cd install/tests && python3 -B -m unittest test_jobs test_session
@@ -137,5 +137,7 @@ all previous checks. No product details, personal paths, automatic registration 
 - 2026-12-13 T7: Read the shared timestamp helper from usage after the integration gate caught its move. Use precise staged entries and registration age where available (default).
 
 - 2026-12-13 T7: Add regression coverage for older combined ownership removal records found during the offline audit. These records can only revoke ownership (default).
+
+- 2026-12-13 T3: Bind one command per stdio connection and bound its worker handoff to two seconds. A session can reconnect to an accepted job (default).
 
 ## Parked
