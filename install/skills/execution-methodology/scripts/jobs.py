@@ -104,6 +104,13 @@ def lock(path, *, blocking=False, create=True):
         os.close(fd)
 
 
+def unique_row(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise JobError("malformed job ledger")
+    return row
+
+
 def valid_row(row):
     fields = {*IDENTITY, *BINDING, *HISTORY, "admitted", "acknowledged"}
     if not isinstance(row, dict) or row.keys() != fields:
@@ -169,7 +176,7 @@ class Queue:
                 raw = []
             else:
                 with os.fdopen(fd) as stream:
-                    raw = json.load(stream)
+                    raw = json.load(stream, object_pairs_hook=unique_row)
             if not isinstance(raw, list) or not all(valid_row(row) for row in raw):
                 raise JobError("malformed job ledger")
             rows = {job_key(row): row for row in raw}

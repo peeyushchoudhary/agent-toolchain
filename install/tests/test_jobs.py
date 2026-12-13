@@ -147,6 +147,26 @@ class JobsTest(unittest.TestCase):
                     self.assertEqual(json.loads(out)["state"], "queued")
         self.finish(pending, 0)
 
+    def test_duplicate_ledger_fields_fail_closed(self):
+        running = self.launch(self.first.dir, *self.invocation("running", self.holder("running")))
+        self.wait_for((self.scratch / "running").exists)
+        os.killpg(running.pid, signal.SIGKILL)
+        self.finish(running, -signal.SIGKILL)
+        self.assertEqual(self.status(self.first.dir, "running")["state"], "interrupted")
+
+        ledger = self.state / "jobs.json"
+        original = ledger.read_text()
+        for duplicate in ('"state":"running"', '"acknowledged":true'):
+            with self.subTest(duplicate=duplicate):
+                ambiguous = original.replace("}", "," + duplicate + "}", 1)
+                ledger.write_text(ambiguous)
+                status = self.run_cli(self.first.dir, *self.args("status", "running"))
+                self.assertEqual(status.returncode, 2, status.stdout + status.stderr)
+                successor = self.run_cli(self.second.dir, *self.invocation("successor"))
+                self.assertEqual(successor.returncode, 2, successor.stdout + successor.stderr)
+                self.assertFalse(self.second.path(".runs").exists())
+                self.assertEqual(ledger.read_text(), ambiguous)
+
     def test_fair_session_jobs(self):
         first, second = self.first.dir, self.second.dir
         legacy = self.launch(second, str(SKILL / "scripts" / "gate.py"), "check", "--goal", "F-9",
