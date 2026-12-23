@@ -412,6 +412,9 @@ class AgentTest(InstallCase):
 
     def test_every_role_effort_matches_the_guide(self):
         import tomllib
+        page = (AGENTS.parents[3] / "docs" / "architecture" / "methodology.md").read_text(encoding="utf-8")
+        self.assertIn("exact model IDs and stated efforts", " ".join(page.split()))
+        self.assertNotIn("builder uses high effort", " ".join(page.split()))
         guide = (AGENTS.parent / "references" / "roles.md").read_text(encoding="utf-8")
         for name in AGENT_NAMES:
             cell = next(line.split("|") for line in guide.splitlines() if line.startswith("| " + name.capitalize()))[4]

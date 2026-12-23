@@ -88,7 +88,7 @@ Push, merge, deploy and publish require explicit founder authorization.
   [repository.md](../../install/skills/execution-methodology/references/repository.md) carries the
   README, layout and lifecycle rules every repository follows.
 - **Roles** ([roles.md](../../install/skills/execution-methodology/references/roles.md)) use exact
-  model IDs. The builder uses high effort in its own worktree. The scout uses a small model for read-only
+  model IDs and stated efforts. The builder works in its own worktree. The scout uses a small model for read-only
   searches. The other vendor handles read-only review. Agent files
   ship to both harnesses, marked: `agents/*.md` to `~/.claude/agents/`, `agents/*.toml` to
   `$CODEX_HOME/agents/` ([personas.md](personas.md) holds the evidence). The caps are structural:
