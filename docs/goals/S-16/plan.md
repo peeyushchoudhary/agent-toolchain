@@ -89,5 +89,7 @@ their minutes, and passing full gates replaced after review, whose target is zer
   R11 fixes the key's bytes, R12 adds Smallest change (default).
 - 2026-12-23 planning: the full gate and `e2e` are one command, since the rehearsal is part of the full gate (default).
 - 2026-12-23 T1: a closure's commit must name its own finding, checked per closure; the fix stage exits 1 when a verdict already exists and 2 when there is nothing to review; the diff ignores local Git display settings (default).
+- 2026-12-23 T1: its gate passed in 1,046 s on a busy machine, over the 600 s target; its parts take about 610 s. A chief repair renames
+  the key test's fixture file, whose name the repository's dangling-names check forbids; T1's gate does not run that check (default).
 
 ## Parked

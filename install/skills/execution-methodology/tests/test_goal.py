@@ -2103,11 +2103,11 @@ class FixReviewTest(ReviewerCase):
     def test_the_key_encoding_is_fixed(self):
         self.repo.git("rm", "-rq", ".")
         shutil.rmtree(self.repo.path(".runs"))
-        self.repo.write("run.sh", "true\n")
-        self.repo.path("run.sh").chmod(0o755)
+        self.repo.write("tool.sh", "true\n")
+        self.repo.path("tool.sh").chmod(0o755)
         self.repo.write(PLAN, "# plan\n\n## Tasks\n\n### [x] T1 — one\nwrites: a\n\n## Decisions\n\n- d\n\n## Parked\n\n- p\n")
         self.repo.commit("a small tree")
-        self.assertEqual(goal.content_key(self.repo.dir, PLAN, "a" * 40, "HEAD"), "a4e685488232c609")
+        self.assertEqual(goal.content_key(self.repo.dir, PLAN, "a" * 40, "HEAD"), "3febd954e8b8403a")
 
     def test_the_packet_lists_fix_reviews(self):
         self.change("0")
