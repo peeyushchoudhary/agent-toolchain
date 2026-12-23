@@ -1,20 +1,18 @@
 # S-18 spec: less waiting, and process sized to the change
 
-**Users and problem.** One founder runs several projects on one laptop. Measured 12–23 December: nothing ran in any repository for
-44% of the hours; chiefs stopped 112 times to wait for the founder, 37 of them after a finished goal and 10 for a merge; six goals
-that changed no code ran 15 hours of gates; one task ran 33 hours with nothing accepted; most review fixes concerned tests and local
-records, not the product.
+**Users and problem.** One founder, several projects, one laptop. Measured 12–23 December: nothing ran for 44% of the hours; chiefs
+stopped 112 times to wait for the founder; six goals that changed no code ran 15 hours of gates; one task ran 33 hours with nothing
+accepted; most review fixes concerned tests and local records, not the product.
 
-**What changes for the user.** A finished goal merges where the founder has said so once, and the chief carries on with the next
-approved goal. Small changes pay a smaller process. A stuck task parks within a working day.
+**What changes for the user.** A finished goal merges where the founder has said so once, and the chief carries on. Small changes
+pay a smaller process. A stuck task parks within a day.
 
 **Acceptance criteria.**
 
 - AC1 WHEN `goal.py done` prints DONE in a repository whose root `AGENTS.md` holds the founder's standing authorization line THE
-  SYSTEM SHALL direct the chief to push, open the PR, merge and push the goal's tags without asking; without the line, to ask as
-  today. Deploy, publish and visibility SHALL always need the founder.
-- AC2 WHEN a goal closes THE SYSTEM SHALL direct the chief to start the next goal holding an approval tag and an open milestone, and
-  to stop when there is none. The chief SHALL never place an approval tag unasked.
+  SYSTEM SHALL direct the chief to push, open the PR, merge and push the goal's tags unasked; without the line, to ask. Deploy and publish SHALL always need the founder.
+- AC2 WHEN a goal closes THE SYSTEM SHALL direct the chief to start the next goal holding an approval tag and an open milestone, or
+  to stop when there is none, never placing an approval tag unasked.
 - AC3 WHEN a change touches only `README.md` or Markdown under `docs/` outside `docs/goals/` THE SYSTEM SHALL need no goal. WHEN a
   goal has at most two tasks and `touches: [none]` THE SYSTEM SHALL need the two-line spec and no plan review; its merge review,
   full gate and `goal.py done` SHALL stay.
@@ -26,7 +24,7 @@ approved goal. Small changes pay a smaller process. A stuck task parks within a 
 - AC7 THE planning rules SHALL give `needs:` only where a task reads or writes what an earlier task writes.
 - AC8 THE close SHALL call the migration proofs only when the plan declares test migrations.
 
-**Non-goals.** No change to any script, the heavy lock, the gate order, the fix review rule, reviewer models or what `done` checks.
-No authorization line added to any repository. No installation. Tasks dispatched before installation keep the old stop rule.
+**Non-goals.** No change to any script, the lock, the gate order, the fix review rule or what `done` checks. No authorization line
+added to any repository. No installation.
 
-**Constraints.** Instructions only. Every word ceiling stays. Nothing here names a project.
+**Constraints.** Instructions only. Every word ceiling stays.
