@@ -97,5 +97,8 @@ their minutes, and passing full gates replaced after review, whose target is zer
 - 2026-12-23 merge review: BLOCK with R1 to R10, each code or text finding closed by its own fix commit and test. R1 refuses to replace a verdict it
   cannot read. R2 and R3 give the reviewer the commit list and the security checklist as files inside the checkout. R4 exempts ticks only in task
   headings. R5 says a fix review is never edited. R6 needs a pinned merge review. R10 reruns T1's gate on the final content (default).
+- 2026-12-23 fix review 1: BLOCK. R1: the content key names sections as the plan parser does, so `## Tasks (M1)` is Tasks; the frontmatter also counts
+  whole, a gap of the same kind the chief found. R2: the checklist copy is renamed into place whole. R3: every replaced full gate counts, samples
+  included. R4: all three task gates are run again on the final content before the second fix review (default).
 
 ## Parked
