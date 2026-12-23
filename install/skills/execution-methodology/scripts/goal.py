@@ -1628,8 +1628,10 @@ def fix_prompt(ctx, reviewed, head, out, context):
     commits = out.with_suffix(".commits")  # a path, like the diff: a long history cannot stop the call
     tmp.write_text(git(ctx.root, "log", "--format=%h %s", f"{reviewed}..{head}") + "\n", encoding="utf-8")
     os.replace(tmp, commits)
-    checklist = Path(__file__).resolve().parent.parent / "references" / "security-checklist.md"
     touches = ctx.plan["meta"].get("touches") or []
+    checklist = out.with_suffix(".checklist.md")  # a copy inside the checkout, which every reviewer may read
+    if any(t in touches for t in ("data", "auth", "external")):
+        shutil.copyfile(Path(__file__).resolve().parent.parent / "references" / "security-checklist.md", checklist)
     return "\n".join([
         f"Stage: fix. Review everything that changed since the merge review, {reviewed}..{head}.", "",
         "Read each of these in full:", f"- the difference: {diff}", f"- its commits: {commits}", f"- the merge review: {ctx.runs / 'review.md'}",

@@ -2050,7 +2050,7 @@ class FixReviewTest(ReviewerCase):
         prompt = self.called()["argv"][-1]
         self.assertLess(len(prompt), 20_000)
         for text in (str(diff), str(self.repo.path(".runs/F-9/review.md")), str(earlier),
-                     str(GOAL.parents[1] / "references/security-checklist.md"), f"{reviewed}..{head}",
+                     str(path.with_suffix(".checklist.md")), f"{reviewed}..{head}",
                      str(path.with_suffix(".commits")), "The chief's context."):
             self.assertIn(text, prompt)
         self.assertRegex(path.with_suffix(".commits").read_text(), rf"(?m)^{head[:7]}\w* \[T2\] more beta$")
@@ -2107,6 +2107,22 @@ class FixReviewTest(ReviewerCase):
         self.assertLess(len(prompt), 20_000)
         self.assertIn(str(commits), prompt)
         self.assertRowOk(8)
+
+    def test_claude_fix_reviewer_can_read_installed_security_checklist(self):
+        self.repo.edit(PLAN, "touches: [none]", "touches: [data]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        head = self.change()
+        res = self.review("--chief", "codex", "--stage", "fix", FAKE_REVIEWED=head)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        called = self.called()
+        self.assertEqual(Path(called["argv"][0]).name, "claude")
+        copy = self.key_path().with_suffix(".checklist.md")
+        installed = GOAL.parents[1] / "references/security-checklist.md"
+        self.assertTrue(copy.is_relative_to(self.repo.dir), "inside the checkout, the only directory the reviewer may read")
+        self.assertEqual(copy.read_bytes(), installed.read_bytes())
+        self.assertIn(str(copy), called["argv"][-1])
+        self.assertNotIn(str(installed), called["argv"][-1])
 
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
