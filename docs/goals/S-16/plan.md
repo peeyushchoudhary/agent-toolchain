@@ -11,8 +11,8 @@ protected: [install/global.md, install/verify.sh, install/install.sh, install/sk
 
 ## Outcome
 
-The merge review runs before the full gate. Every commit after it that changes more than ticks, Decisions or Parked lines needs a passing
-independent follow-up review before DONE, by the interfaces in the [design](design.md). See [spec](spec.md). Gate history plays no
+The merge review runs before the full gate. When the content to be closed differs from what that review read in more than ticks,
+Decisions or Parked lines, DONE needs an independent follow-up review that passed exactly that content, by the interfaces in the [design](design.md). See [spec](spec.md). Gate history plays no
 part in that rule. Closing of merge findings, receipts, migration proofs, reviewer models and founder authority stay. No installation, product
 repository change or external action.
 
@@ -26,18 +26,21 @@ writes: install/skills/execution-methodology/scripts/goal.py, install/skills/exe
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.ReviewRowTest test_goal.ReviewCommandTest test_goal.FixReviewTest && ./e2e_run.sh
-AC2, AC3, AC4. Build the design's Interfaces except the Samples line. Existing merge, design and plan stage behaviour, prompts and assertions stay; only row 8 tests that
-accept a later fix commit without a review change, by gaining a passing fix review. New class `FixReviewTest`:
-- `test_every_code_commit_after_the_merge_review_needs_a_passing_fix_review`: a finding fix, a gate fix, a commit whose subject looks plan-only,
-  and a plan-only commit that widens `writes` are each refused without one and accepted with one; ticks, Decisions and Parked need none;
+AC2, AC3, AC4. Build the design's Interfaces except the Samples line. Merge, design and plan stage behaviour, prompts and assertions stay. In
+`ReviewRowTest`, tests that accept a fix commit gain a passing fix review, and `test_a_non_fix_commit_after_reviewed_is_named` takes the new rule and
+message; every other assertion stays. New class `FixReviewTest`:
+- `test_changed_content_needs_a_passing_fix_review`: a finding fix, a gate fix, a commit whose subject looks plan-only, a widened `writes`, a duplicate task
+  field and a changed file mode of `plan.md` are each refused without one and accepted with one; ticks, Decisions and Parked need none;
+- `test_a_merge_cannot_hide_unreviewed_content`: diverged branches, one reviewed, merged with either tree;
 - `test_gate_history_does_not_change_the_rule`: the same answer with no, passing, failing and unparseable `checks.jsonl` rows;
-- `test_the_newest_valid_review_decides`: PASS then a new commit, PASS then BLOCK, BLOCK then PASS, a review of another base, and an
-  `<end>` outside HEAD's history;
-- `test_a_damaged_review_neither_counts_nor_blocks_a_retry`: truncated at each line, wrong model, stage, range or `reviewed:`, a PASS with an open
-  BLOCKING line, and a reviewer that exits without a verdict;
-- `test_a_valid_verdict_is_not_rerun`: after PASS and after BLOCK, also with an exempt commit on top;
-- `test_the_reviewer_gets_the_whole_range_by_path`: a diff over 2 MB still launches, the prompt names the diff, merge review, earlier fix
-  reviews and checklist, and HEAD moving during the review refuses the result;
+- `test_one_verdict_per_content`: a second call after PASS or BLOCK is refused, also after an empty task commit or a tick; content changed and
+  restored keeps its first verdict; a review under another merge review does not count;
+- `test_a_damaged_review_neither_counts_nor_blocks_a_retry`: truncated at every line, edited, wrong model, stage, range or `reviewed:`, a PASS with an
+  open BLOCKING line, and a reviewer that exits without a verdict;
+- `test_concurrent_reviews_keep_the_first_verdict`: two calls on one HEAD, the later one PASS, leave the first BLOCK in place;
+- `test_the_reviewer_gets_the_whole_difference_by_path`: a diff over 2 MB still launches, the prompt names the diff, merge review, earlier fix reviews and
+  checklist, and HEAD moving during the review refuses the result;
+- `test_a_closure_must_name_its_own_finding`: with a passing fix review, a merge closure citing another finding's commit is still refused;
 - `test_the_packet_lists_fix_reviews`.
 The rehearsal in `e2e_run.sh` closes a finding after the merge review and shows DONE refused, then reached through a stub reviewer's fix review.
 
@@ -70,7 +73,10 @@ their minutes, and passing full gates replaced after review, whose target is zer
 
 - 2026-12-23 founder decision: every code change after the merge review needs a follow-up review, fixes of its findings included.
 - 2026-12-23 planning: S-16 closes by its own rule: after T1, `done` in this checkout already requires the fix review (default).
-- 2026-12-23 planning: a commit that widens a task's fields counts as a change to review; ticks, Decisions and Parked lines do not (default).
+- 2026-12-23 planning: a change to any other part of `plan.md` counts as content to review; ticks, Decisions and Parked lines do not (default).
+- 2026-12-23 design review: R1, R2, R4 and R6 are closed by judging the content that merges instead of each commit. R3 adds a hash line, R7 an
+  exclusive link, R5 keeps the closure's finding name, R8 puts the two-block rule in the design, R9 names the row 8 tests that change (default).
+- 2026-12-23 design review, R10: `goal.py review` gains `--stage fix`, `done` row 8 its messages, and `goal.py packet` a list of fix reviews (default).
 - 2026-12-23 planning: the full gate and `e2e` are one command, since the rehearsal is part of the full gate (default).
 
 ## Parked
