@@ -10,7 +10,7 @@ runs once. Work that is not converging stops and asks for one decision. Every ro
 **Acceptance criteria.**
 
 - AC1 WHEN the heavy lock is busy THE SYSTEM SHALL wait, run the check once admitted and record the wait. A heavy
-  check started inside another SHALL be refused at once, never hang or run beside it.
+  check started inside another, with the environment it was given, SHALL be refused at once. The design names two limits.
 - AC2 WHEN the goal is installed or upgraded THE SYSTEM SHALL leave no job queue or session tool. The weekly
   report still covers checks, waits, repeats and usage.
 - AC3 WHEN the full gate already runs the milestone's e2e with the same assertions and build THE SYSTEM SHALL

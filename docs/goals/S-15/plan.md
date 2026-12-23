@@ -14,7 +14,7 @@ protected: [install/global.md, install/verify.sh, install/skills/execution-metho
 A busy heavy check waits instead of polling, and the unused job queue and session tool are gone. A gate that contains
 the e2e suite needs one receipt. Work that is not converging is parked with one founder decision. Builder, reviewer and scout
 run the models and efforts in the [design](design.md), in both harnesses. See [spec](spec.md). `gate: DEFERRED` with
-exit 3, `jobs.py`, `session.py` and `report.py --state` are removed interfaces. The close order, DONE's rules, exact-tree
+exit 3, `jobs.py`, `session.py` and `report.py --state` with its `queued_jobs` field are removed interfaces. The close order, DONE's rules, exact-tree
 receipts, the merge review and founder authority stay. No installation, product repository change or external action.
 
 ## Tasks
@@ -33,7 +33,8 @@ replaces `test_heavy_gate_defers_across_repositories` and keeps its stable-inode
 `test_nested_heavy_gate_is_refused`, `test_wait_is_recorded_when_all_module_receipts_are_kept`, the killed-waiter and failed-holder cases and the
 proof that this repository's suites pass under a held lock. Every wait in a test is bounded, and the interrupted-waiter test must pass whether
 or not the caller ignores SIGINT. Pages say: take the lock only for checks expected to exceed two minutes, run them in the background where
-the harness limits command time, inspect a holder that seems stuck, and look for surviving children after a holder exits abnormally. The
+the harness limits command time, inspect a holder that seems stuck, look for surviving children after a holder exits abnormally, never clear
+`AGENTIC_FACTORY_HEAVY` inside a check, and stop a gate together with its command. The design accepts the two limits behind the last two rules. The
 README uses the SVG alone; delete the GIF. `jobs.py` still works until T2. Do not touch the queue sections or add options.
 
 ### [ ] T2 — Remove the job queue and session tool
@@ -51,23 +52,25 @@ worktree words and asserts that no shipped file but the installer's list names t
 and change nothing else in it. Do not touch worktree retirement, usage accounting or any user's state files.
 
 ### [ ] T3 — Reuse one receipt and stop work that is not converging
-writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/tests/test_rules.py
+writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T2
-reads: docs/goals/S-15/spec.md, docs/goals/S-15/design.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py
+reads: docs/goals/S-15/spec.md, docs/goals/S-15/design.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_size.py
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules && cd ../../../.. && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_size.py' && cd install && ./verify.sh --no-suites
 AC3, AC4. Take only these sentences from `425058a` and `39f98e5`. `planning.md`: when `full_gate` already runs the milestone's e2e with the same
 assertions and the same build, give `e2e` the same command, so one receipt serves both. `close.md`: when both are the same command, run
 one receipt. `SKILL.md` step 5: replace "a task that stays red is parked" with parking, with one founder decision (split, re-scope or drop), a task after
 three rounds without its `[Tn]` commit or once its `writes` more than doubles after approval, and a goal that waits only on something
-external; a round is one builder dispatch or chief repair. Limit the `writes` widening default to at most double. Cut existing words to stay
-under the ceilings, keep every rule and raise no ceiling. Named test: `test_the_stop_rule_parks_with_one_decision`; also
+external; a round is one builder dispatch or chief repair. Limit the `writes` widening default to at most double.
+`roles.md`: "one builder per task" becomes "one builder per task at a time"; its review limit stays one per stage. Cut existing words to stay
+under the ceilings, keep every rule and raise no ceiling. Named test: `test_the_stop_rule_parks_with_one_decision`, without its
+assertions about a `fix` stage; also
 `test_planning_reuses_one_receipt_only_for_the_same_assertions_and_build`. Do not change the close order, step 8's samples, the Review section or row 8.
 
 ### [ ] T4 — Give every role a current model and a stated effort
 writes: install/skills/execution-methodology/agents/builder.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/scout.md, install/skills/execution-methodology/agents/scout.toml, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/tests/test_install.py, docs/architecture/personas.md, docs/architecture/methodology.md, docs/runbooks/codex.md
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/tests/test_install.py
-needs: T2
+needs: T3
 reads: docs/goals/S-15/spec.md, docs/goals/S-15/design.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/scripts/goal.py, install/tests/test_install.py, install/skills/execution-methodology/tests/test_goal.py, docs/architecture/personas.md#what-each-file-guards-against, docs/runbooks/codex.md
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules test_goal.ReviewRowTest test_goal.ReviewCommandTest && cd ../../../.. && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_install.py' && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_size.py' && cd install && ./verify.sh --no-suites
 AC5. Set these exact values and change no other agent field or body line:
@@ -80,12 +83,13 @@ AC5. Set these exact values and change no other agent field or body line:
 `builder.toml` and `reviewer.toml` stay. Update the pins `personas.md`, `methodology.md` and `codex.md` repeat. Tests that name the Claude pin
 move to it; a review header naming `claude-opus-5-5` joins the refused headers in `test_goal.py`. Named test, in `test_install.py`:
 `test_every_role_effort_matches_the_guide`, which reads the Effort column and compares each level with that role's Claude and Codex agent
-file, and fails when a file states none. No alias, fallback, environment variable or new option.
+file, and fails when a file states none. Extend `test_all_role_pins_match_the_guide_and_codex_commands` so `codex.md` must also carry
+`--model <model> --effort <effort>` from the Claude reviewer file. No alias, fallback, environment variable or new option.
 
 ### [ ] T5 — Record the decision and the measurements to compare against
 writes: docs/decisions/decisions.md, docs/product/measurements.md, docs/runbooks/factory.md, docs/architecture/methodology.md, README.md, docs/README.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
-needs: T3, T4
+needs: T4
 reads: docs/goals/S-15/spec.md, docs/goals/S-15/design.md, docs/decisions/decisions.md#d43--pin-the-current-model-in-each-factory-role, docs/decisions/decisions.md#d44--session-bound-checks-and-local-worktree-retirement, docs/product/measurements.md, docs/runbooks/factory.md#weekly-improvement, README.md#current-state, install/skills/execution-methodology/references/repository.md
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules test_docs && cd ../../.. && ./install.sh --dry-run && ./verify.sh --no-suites
 Append D45 for the waiting lock, the shared receipt and the stop rule: it supersedes D44's queue and session tool and keeps D44's usage and worktree
@@ -110,5 +114,8 @@ sections carry their date and figures, and the runbook names what to compare. Cl
 - 2026-12-23 planning: the full gate and `e2e` are one command, since the rehearsal is part of the full gate (default).
 - 2026-12-23 planning: explicit `gate:` lines replace the derived modules, whose suites would repeat most of the full gate per task (default).
 - 2026-12-23 planning: the close order and step 8's samples stay as they are; moving them belongs with the rule that makes it safe (default).
+- 2026-12-23 design review: R1 and R2 are accepted as stated limits of the lock, with two runbook rules, since both fixes add
+  machinery or let a stray helper hold the slot for good. R3 checks the runbook's Claude command. R4 gives T3 the role guide and drops
+  the `fix` assertions. R5 names the removed field, R6 and R7 correct the rollback and size claims (default).
 
 ## Parked

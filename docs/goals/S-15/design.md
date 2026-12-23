@@ -20,10 +20,15 @@ branch without the `fix` stage or the new close order. No component is added.
 - **Nesting is refused.** The holder sets `AGENTIC_FACTORY_HEAVY=1` for its children. Any `--heavy-lock` call that sees it exits 2
   before touching a lock and says to drop the option inside a heavy check. This covers the same lock, another lock, parallel
   children and a descendant that outlives its holder.
+- **Two limits, accepted.** A command that clears its environment (`env -i`) hides the marker, so a heavy check nested that way
+  waits for its own parent until someone interrupts it. The slot belongs to the gate process: when that process alone is killed, the system
+  frees the slot and a waiter starts, even if the killed gate's command still runs. Today's lock frees the slot the same way. Two
+  heavy checks may then overlap, which costs time and can fail a check, but never records a result that did not happen. The runbook
+  states both: never clear the marker, and stop a gate together with its command.
 - **Wait record.** Once admitted, a `--heavy-lock` run of a goal appends one row to `checks.jsonl`: label `wait`, verdict
   `ADMITTED`, the command (null for a module run, which adds its selection), the tree and `wait_s` in seconds, 0 when the slot
   was free. Without the option there is no row.
-- **`report.py --goal ID [--days N] [--html]`**: `--state` and the `queued_jobs` block are removed. `checkout_checks.wait_s`
+- **`report.py --goal ID [--days N] [--html]`**: `--state` and the public `queued_jobs` field are removed. `checkout_checks.wait_s`
   reads the wait rows. Checks without one are not counted as zero. Everything else keeps its shape.
 - **Upgrade.** `install.sh` names the two retired scripts in one list. A plain install removes them from both homes, with or without
   an install record, and warns by name when the record shows the copy was edited in place. Other files the package does not ship
@@ -55,18 +60,23 @@ round because the work was wrong or incomplete, the builder returns to `high`.
 
 `checks.jsonl` gains one row kind; old rows stay readable. An existing `jobs.json` and `heavy.lock` stay where they are; the lock
 file is still used and never truncated or unlinked. The next install removes the two scripts from both harness copies.
-Rollback is reinstalling the previous source, which restores them; the older scripts ignore wait rows.
+Rollback is reinstalling the previous source, which restores the packaged scripts and not any local edit to an installed copy; the
+installer's warning names an edited copy it removed. The older scripts ignore wait rows.
 
 A goal in flight whose merge review names `claude-opus-5-5` needs a new review after the upgrade, as D43 already says. Codex
 reviews are unaffected.
 
 ## Smallest change
 
-The single-receipt behaviour exists (`SharedReceiptTest`) and needs one sentence in `planning.md`. The code changes one lock call,
-adds one installer list and edits one constant.
+The single-receipt behaviour exists (`SharedReceiptTest`) and needs one sentence in `planning.md`. The code makes one lock call
+block and refuses nesting, writes and reports one new row kind, removes the queue's readers, gives the installer one list of
+retired scripts to remove, and edits one constant.
 
 ## Rejected options
 
+- **Let the command inherit the lock**, so it outlives a killed gate. Any helper the command leaves running, such as a build daemon or
+  device server, would then hold the slot for good and every waiter would hang.
+- **Find a nested holder by process ancestry.** More machinery for a call no project makes.
 - **Repair the queue.** It needs a clean committed tree, while task gates run before the commit, and one tool process per command.
 - **Make waiting a second option beside DEFERRED.** Two behaviours, and sessions would keep their polling loops.
 - **Let a nested heavy check share the holder's slot.** Parallel, stale and mixed-lock cases can overlap or deadlock.
