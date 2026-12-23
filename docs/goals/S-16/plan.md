@@ -100,5 +100,8 @@ their minutes, and passing full gates replaced after review, whose target is zer
 - 2026-12-23 fix review 1: BLOCK. R1: the content key names sections as the plan parser does, so `## Tasks (M1)` is Tasks; the frontmatter also counts
   whole, a gap of the same kind the chief found. R2: the checklist copy is renamed into place whole. R3: every replaced full gate counts, samples
   included. R4: all three task gates are run again on the final content before the second fix review (default).
+- 2026-12-23 fix review 2: PASS on the final content, with one non-blocking finding, parked (default).
 
 ## Parked
+- Fix review 2, R1: the runbook's count of replaced full gates compares against the final DONE tree, so a goal with several milestones counts
+  an earlier milestone's accepted gate. Compare per milestone in a later goal.
