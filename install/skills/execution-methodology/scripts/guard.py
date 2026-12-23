@@ -4,7 +4,8 @@
 A commit (staged diff and paths, or message) may not add an absolute home path, the local git
 identity, a name on the mandatory private list ($PD_PRIVATE_IDENTIFIERS, else
 ~/.claude/private-identifiers.txt; one name per line, `#` comments; case and separators ignored) or
-a secret. A push may not carry a secret or a blob over 10 MB, nor move an existing main or master
+a secret. A repository whose own `guard.visibility` is `private` (`git config --local`) skips the list
+and nothing else. A push may not carry a secret or a blob over 10 MB, nor move an existing main or master
 unless PD_ALLOW_MAIN_PUSH is 1/true/yes/on. Exit 0 clean, 1 finding, 2 could not run (not clean).
 """
 from __future__ import annotations
@@ -230,7 +231,14 @@ def private_rules() -> list:
 
 
 def commit_rules(notes: list[str]) -> list:
-    rules = [HOME_RULE, *identity_rules(notes), *private_rules(), *SECRET_RULES]
+    # The name list guards public repositories (founder, 2026-11-02). Only the repository's own setting
+    # counts, so a global one cannot switch the list off everywhere.
+    if run_git(["config", "--local", "--get", "guard.visibility"], codes=(0, 1))[1].strip().lower() == "private":
+        notes.append("private-name list skipped: this repository sets guard.visibility=private")
+        names = []
+    else:
+        names = private_rules()
+    rules = [HOME_RULE, *identity_rules(notes), *names, *SECRET_RULES]
     dead = [r[0] for r in rules if r[1].search("")]
     if dead:
         raise GuardError(f"a rule ({dead[0]}) matches the empty string, so that rule is dead "

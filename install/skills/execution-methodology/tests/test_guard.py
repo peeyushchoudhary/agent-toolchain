@@ -424,6 +424,26 @@ class ListTest(GuardCase):
     def test_there_is_no_opt_out(self):  # id 18b
         self.assertNotIn("no-private-identifiers", GUARD.read_text(encoding="utf-8"))
 
+    def test_only_a_repository_marked_private_skips_the_name_list(self):
+        leak = {"d.md": f"mention {PROJECT}\n"}
+        absent = self.tmp / "nowhere" / "list.txt"
+        self.sh("git", "config", "--global", "guard.visibility", "private")  # one repository's own setting only
+        self.assertEqual(self.staged(leak)[0], 1)
+        for value, code in (("public", 1), ("", 1), ("privat", 1), ("private", 0), (" Private ", 0)):
+            with self.subTest(value=value):
+                self.sh("git", "config", "--local", "guard.visibility", value)
+                self.assertEqual(self.staged(leak)[0], code)
+                self.assertEqual(self.message(f"mention {PROJECT}\n")[0], code)
+        code, out = self.staged(leak, deny=absent)  # the list is not needed either
+        self.assertEqual(code, 0, out)
+        self.assertIn("guard.visibility=private", out)
+        for what, text in {"home path": HOME_PATH, "email": EMAIL, "secret": "AKIA" + "IOSFODNN7EXAMPLE"}.items():
+            with self.subTest(still_blocked=what):
+                self.assertEqual(self.staged({"d.md": f"see {text}\n"}, deny=absent)[0], 1)
+        other = self.new_repo("other")
+        self.stage(leak, other)
+        self.assertEqual(self.run_guard("--staged", repo=other)[0], 1)
+
     def test_a_dead_identity_rule_fails_closed(self):  # id 11d, 11f
         repo = self.new_repo("dead", user_name="_-_-")
         self.stage({"app.py": "print('hello')\n"}, repo)
