@@ -2149,6 +2149,21 @@ class FixReviewTest(ReviewerCase):
                 self.assertEqual(list(self.repo.path(".runs/F-9").glob("fix-review-*")), [])
         self.assertEqual(self.repo.git("rev-parse", "HEAD"), head)
 
+    def test_qualified_tasks_heading_exempts_task_ticks(self):
+        # Sections are named as parse_plan names them: `## Tasks (M1)` is Tasks, `## Parked (later)` is Parked.
+        for old, new in (("## Tasks\n", "## Tasks (M1)\n"), ("## Decisions\n", "## Decisions (dated)\n"), ("## Parked\n", "## Parked (later)\n")):
+            self.repo.edit(PLAN, old, new)
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        tick = re.search(r"(?m)^### \[x\] T1 .*$", self.repo.read(PLAN))[0]
+        for old, new, row in ((tick, tick.replace("[x]", "[!]"), None), ("## Decisions (dated)\n", "## Decisions (dated)\n- another.\n", None),
+                              ("## Parked (later)\n", "## Parked (later)\n- T1 waits.\n", None), (tick.replace("[x]", "[!]"), tick + " more", DIFFERS)):
+            with self.subTest(new):
+                self.repo.edit(PLAN, old, new)
+                self.repo.commit("F-9: a plan edit")
+                self.assertEqual(self.row8(), [] if row is None else [f"{self.repo.git('rev-parse', 'HEAD')[:10]} after reviewed: {row}"])
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()

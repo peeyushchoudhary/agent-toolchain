@@ -292,10 +292,10 @@ def content_key(root, plan_rel, reviewed, commit):
         out, section = [], ""
         for line in plan[1].decode(errors="surrogateescape").splitlines(keepends=True):
             if line.startswith("## "):
-                section = line.rstrip()
-            elif section in ("## Decisions", "## Parked"):
+                section = line[3:].strip().split(" (")[0].strip()  # the section's name, as parse_plan reads it
+            elif section in ("Decisions", "Parked"):
                 continue
-            tick = section == "## Tasks" and TASK_RE.match(line)  # a task's heading, nowhere else
+            tick = section == "Tasks" and TASK_RE.match(line)  # a task's heading, nowhere else
             out.append(line[:tick.start(1)] + " " + line[tick.end(1):] if tick else line)
         digest = hashlib.sha256("".join(out).encode(errors="surrogateescape")).hexdigest().encode()
         name = b"\t" + os.fsencode(plan_rel)
