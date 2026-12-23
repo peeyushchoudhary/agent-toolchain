@@ -110,8 +110,9 @@ class FilesAndNames(unittest.TestCase):
         self.assertIn(FACTORY.resolve(), {resolved for _label, resolved in named_paths(ENTRY)})
         self.assertIn("docs/goals/<id>/plan.md", frontmatter(ENTRY)["description"])
         text = flat(FACTORY)
-        for words in ("portfolio", "--heavy-lock", "gate: DEFERRED", "exit 3", "launch",
-                      "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE"):
+        for words in ("portfolio", "--heavy-lock", "gate: waiting for the heavy slot", "two minutes", "launch",
+                      "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE",
+                      "Never clear `AGENTIC_FACTORY_HEAVY` inside a check", "Stop a gate together with its command"):
             with self.subTest(required=words):
                 self.assertIn(words, text)
         runbook = REPO / "docs" / "runbooks" / "factory.md"
@@ -129,7 +130,8 @@ class FilesAndNames(unittest.TestCase):
         self.assertEqual(record["mode"], "first")
         for words in ("shared", "per checkout", "unknown", "duration_s", "partial adoption",
                       "keep", "adjust", "revert", "authorized", "false", "founder", "hypothetical",
-                      "--guard", "Exit 1", "Exit 2", "Exit 3", "surviving children"):
+                      "--guard", "Exit 1", "Exit 2", "waiting for the heavy slot", "seems stuck",
+                      "Never clear `AGENTIC_FACTORY_HEAVY` inside a check", "Stop a gate together with its command"):
             with self.subTest(required=words):
                 self.assertIn(words, " ".join(text.split()))
         for path in (ENTRY, CLOSE, PLANNING, REPO / "README.md", REPO / "AGENTS.md",
@@ -137,27 +139,91 @@ class FilesAndNames(unittest.TestCase):
             with self.subTest(authority=path.name):
                 self.assertIn("explicit founder authorization", flat(path))
 
-    def test_session_factory_operating_contract(self):
+    def test_surviving_children_are_checked_after_abnormal_exit(self):
+        # S-15: every page on the heavy lock keeps the surviving-child check before heavy work reruns.
+        for path in (FACTORY, REPO / "docs" / "runbooks" / "factory.md", REPO / "docs" / "architecture" / "methodology.md",
+                     REPO / "docs" / "product" / "features" / "portfolio.md"):
+            with self.subTest(file=path.relative_to(REPO).as_posix()):
+                self.assertIn("Check a holder's surviving children after an abnormal exit before rerunning heavy work",
+                              flat(path))
+
+    def test_the_gate_help_excepts_wait_rows_from_load_readings(self):
+        # S-15 R7: a wait row carries wait_s and no load readings.
+        self.assertIn("Every receipt and every record line but a `wait` row carries load readings",
+                      flat(REPO / "install" / "skills" / "execution-methodology" / "scripts" / "gate.py"))
+
+    def test_the_shared_lock_is_one_stable_absolute_regular_file(self):
+        # S-15: the installed reference keeps the lock file's identity rule.
+        self.assertIn("`--heavy-lock FILE`, one stable absolute regular file outside checkouts and Git metadata",
+                      flat(FACTORY))
+
+    def test_factory_operating_contract(self):
         runbook = REPO / "docs" / "runbooks" / "factory.md"
         readme = REPO / "README.md"
         self.assertEqual(len(re.findall(r"^## ", readme.read_text(encoding="utf-8"), re.M)), 7)
         for path, required in (
-            (readme, ("jobs.py", "session.py", "report.py", "workspaces.py")),
-            (FACTORY, ("factory_submit", "factory_status", "factory_wait", "reconnect",
-                       "jobs.py acknowledge", "surviving children", "workspaces.py audit",
-                       "--apply --idle", "ignored", "branches", "report.py", "unknown")),
-            (runbook, ("HEAD^{tree}", "session.py", "--kind check", "--cmd=",
-                       "factory_submit", "factory_status", "factory_wait", "0–60",
-                       "jobs.py", "acknowledge", "surviving children", "current",
-                       "release", "normal", "sample", "FIFO", "no preemption",
-                       "cost --json", "--days 7", "cached input", "tokens", "null",
+            (readme, ("report.py", "workspaces.py")),
+            (FACTORY, ("workspaces.py audit", "--apply --idle", "no session, job or child", "ignored", "branches", "report.py", "unknown")),
+            (runbook, ("cost --json", "--days 7", "cached input", "tokens", "null",
                        "nested checks", "full_gate", "e2e", "migration proofs",
-                       "workspaces.py", "retire --goal", "--apply --idle", "retire: retained")),
+                       "workspaces.py", "retire --goal", "--apply --idle", "no session, job or child", "retire: retained")),
         ):
             text = flat(path)
             for words in required:
                 with self.subTest(file=path, required=words):
                     self.assertIn(words, text)
+        self.assertNotIn("session checks", flat(REPO / "docs" / "architecture" / "methodology.md"))
+        # The job queue and session tool are gone (S-15); only install.sh's list names them, to remove them.
+        removed = re.compile(r"(?<![\w-])(?:jobs|session)\.py\b")
+        listed = 'RETIRED_SCRIPTS="scripts/jobs.py scripts/session.py"'
+        files = subprocess.run(["git", "ls-files", "-z", "--", "install"], cwd=REPO, capture_output=True,
+                               text=True, check=True).stdout.split("\0")
+        shipped = [REPO / f for f in files if f and "tests" not in Path(f).parts and (REPO / f).is_file()]
+        self.assertIn(REPO / "install" / "install.sh", shipped)
+        for path in shipped:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            with self.subTest(shipped=path.relative_to(REPO).as_posix()):
+                self.assertEqual([l for l in lines if removed.search(l)],
+                                 [listed] if path.name == "install.sh" else [])
+
+    def test_edit_warnings_need_an_install_record(self):
+        # S-15: without an install record the retired scripts go with no edit warning.
+        rule = sentence(REPO / "install" / "README.md", "`RETIRED_SCRIPTS`")
+        for words in ("with an install record it names a copy edited in place",
+                      "without one it removes them with no edit warning"):
+            self.assertIn(words, rule)
+
+    def test_the_december_comparison_is_recorded(self):
+        # S-15 (D45, D46): both decisions are indexed, D43 and D44 are marked, and the December figures and comparisons are recorded.
+        rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| [D4")}
+        for decision in ("D45", "D46"):
+            with self.subTest(indexed=decision):
+                self.assertIn(f"(#{decision.lower()}--", rows[f"| [{decision}"])
+                self.assertIn("standing", rows[f"| [{decision}"])
+        self.assertIn("Claude pins amended by D46", rows["| [D43"])
+        for words in ("standing for usage", "worktree", "queue and session tool superseded by D45"):
+            self.assertIn(words, rows["| [D44"])
+        self.assertIn("approved deleting the queue and adding the stop rule",
+                      flat(REPO / "docs" / "decisions" / "decisions.md"))
+        measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
+        for heading, figures in (
+            ("December gate time", ("58.8 h", "18.4 h", "21.5 h", "10.5 h", "8.3 h", "31 s", "25 h",
+                                    "have no December figure")),
+            ("December roles", ("2026-12-01 to 2026-12-23", "27", "41.8 min", "55.0k", "6.39M", "84", "7.7 min",
+                                "12.8k", "4.09M", "20", "0.6 min",
+                                "| Claude reviewer | 1 |", "| Claude scout | none |", "cannot be compared for quality")),
+        ):
+            section = " ".join(measured.split(f"\n## 2026-12-23 — {heading}", 1)[1].split("\n## ", 1)[0].split())
+            for figure in figures:
+                with self.subTest(section=heading, figure=figure):
+                    self.assertIn(figure, section)
+        weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
+        for words in ("next five closed goals", "`wait_s`", "repeated passing gates", "hours from the last tick to DONE",
+                      "defects found after merge", "must not rise", "next ten Claude builds",
+                      "minutes, output tokens and rounds per task"):
+            with self.subTest(required=words):
+                self.assertIn(words, weekly)
 
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
@@ -275,6 +341,17 @@ class Loop(unittest.TestCase):
     def test_background_gate_worktree_is_removed_when_run_finishes(self):
         self.assertIn("remove that worktree when the run ends", loop_step(8))
 
+    def test_the_stop_rule_parks_with_one_decision(self):
+        # S-15, AC4: three rounds without a commit, doubled writes or an external wait park with one decision.
+        step = loop_step(5)
+        self.assertNotIn("stays red", step)
+        for words in ("three rounds without its `[Tn]` commit", "one builder dispatch or chief repair",
+                      "`writes` more than doubles after approval", "waits only on something external",
+                      "one founder decision", "split, re-scope or drop"):
+            self.assertIn(words, step)
+        self.assertIn("widening `writes` outside `protected` to at most double", flat(ENTRY))
+        self.assertIn("one builder per task at a time", flat(ROLES))
+
     def test_at_most_four_builders_run_at_once(self):
         self.assertIn("four builders", loop_step(3))
 
@@ -339,6 +416,13 @@ class Close(unittest.TestCase):
                       "git ls-remote", "both tags go, or neither"):
             self.assertIn(words, step)
 
+    def test_close_reuses_identical_full_gate_and_e2e_receipt(self):
+        # S-15, AC3: a receipt is keyed by tree and command (test_goal.SharedReceiptTest),
+        # so the e2e step runs only when its command differs from full_gate's.
+        text = flat(CLOSE).split("## Milestone close", 1)[1]
+        step = text[text.index("--name full_gate"):text.index("`goal.py done`")]
+        self.assertIn('`--name e2e --cmd "<e2e>"` unless it is the same command: one receipt serves both', step)
+
     def test_the_loop_records_builder_and_sample_worktrees(self):
         # S-8 (D34), AC7: every worktree the chief makes is recorded, so cleanup may remove it.
         self.assertIn("goal.py own --goal <id> <path>", loop_step(3))
@@ -361,6 +445,18 @@ class Planning(unittest.TestCase):
                       "`full_gate: modules`", "Decisions line naming the module that runs each non-test check",
                       "Prefer derived gates"):
             self.assertIn(words, text)
+
+    def test_shared_receipt_rule_excludes_module_full_gates(self):
+        # S-15 R1: module receipts have their own keys, so `full_gate: modules` never serves e2e.
+        self.assertIn("Except with `modules`", sentence(PLANNING, "one receipt"))
+        self.assertIn("`e2e` keeps its receipt", sentence(CLOSE, "With `full_gate: modules`"))
+
+    def test_planning_reuses_one_receipt_only_for_the_same_assertions_and_build(self):
+        # S-15, AC3: e2e takes the full_gate command only when that run has the same assertions and build.
+        rule = sentence(PLANNING, "one receipt")
+        for words in ("`full_gate` already runs the milestone's e2e", "same assertions", "same build",
+                      "give `e2e` the same command"):
+            self.assertIn(words, rule)
 
     def test_frozen_test_migration_contract_is_explicit(self):
         for path in (ENTRY, PLANNING, MODULES, CLOSE):

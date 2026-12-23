@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report private queue waits, check runtimes, possible repeats and repository usage."""
+"""Report heavy-slot waits, check runtimes, possible repeats and repository usage."""
 from __future__ import annotations
 
 import argparse
@@ -7,18 +7,41 @@ import html
 import json
 import math
 import os
+import re
+import stat
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 import gate
-import jobs
 import usage
 
+IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+TREE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 CHECK_VERDICTS = ("PASS", "FAIL")
 HISTORY_VERDICTS = (*CHECK_VERDICTS, "REFUSED", "RECORDED")
 LABEL_VERDICTS = {"check": CHECK_VERDICTS, "receipt": (*CHECK_VERDICTS, "REFUSED"),
-                  "rerun-failed": CHECK_VERDICTS, "baseline": ("RECORDED",)}
+                  "rerun-failed": CHECK_VERDICTS, "baseline": ("RECORDED",), "wait": ("ADMITTED",)}
+
+
+def identifier(value):
+    if not IDENTIFIER.fullmatch(value):
+        raise argparse.ArgumentTypeError("expected 1–64 letters, digits, underscores or hyphens, starting alphanumeric")
+    return value
+
+
+def open_private(path, flags):
+    """Open a stable regular file without following links or blocking on special files."""
+    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or info.st_nlink != 1 or info.st_mode & 0o022):
+            raise RuntimeError("unsafe check history")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
 
 
 def timing(values):
@@ -52,8 +75,8 @@ def check_records(path, start):
     """Read only this checkout's history. Missing history has no timing coverage."""
     try:
         if path.resolve(strict=True) != path:
-            raise jobs.JobError("check history must be inside the checkout without symlinks")
-        fd = jobs.open_private(path, os.O_RDONLY)
+            raise RuntimeError("check history must be inside the checkout without symlinks")
+        fd = open_private(path, os.O_RDONLY)
     except FileNotFoundError:
         return False, []
     rows = []
@@ -71,40 +94,28 @@ def check_records(path, start):
                     continue
                 tree, command = row.get("tree"), row.get("command")
                 rows.append({
-                    "tree": tree if isinstance(tree, str) and jobs.TREE.fullmatch(tree) else None,
+                    "tree": tree if isinstance(tree, str) and TREE.fullmatch(tree) else None,
                     "command_hash": gate.cmd_hash(command) if isinstance(command, str) and command.strip() else None,
-                    "verdict": verdict, "run_s": row.get("duration_s"),
+                    "verdict": verdict, "run_s": row.get("duration_s"), "wait_s": row.get("wait_s"),
                 })
             except (ValueError, RecursionError, OverflowError):
                 continue
     return True, rows
 
 
-def summarize(state, goal, days):
+def summarize(goal, days):
     start = datetime.now(timezone.utc) - timedelta(days=days)
-    cutoff = start.timestamp()
     root = gate.repo_root().resolve()
-    queued = [row for row in jobs.project_records(state, goal) if row["queued_at"] >= cutoff]
     available, checks = check_records(gate.runs_dir(root) / goal / "checks.jsonl", start)
-    states = Counter(row["state"] for row in queued)
     verdicts = Counter(row["verdict"] for row in checks)
-    completed_jobs = [row for row in queued if row["state"] in ("passed", "failed")]
     completed_checks = [row for row in checks if row["verdict"] in CHECK_VERDICTS]
-    # A queued run can also appear in checks.jsonl. The histories have no shared run ID.
+    # Only a --heavy-lock run records its wait, as its own row; other checks have no wait to count.
     return {
         "window": {"days": days, "since": start.isoformat()},
-        "queued_jobs": {
-            "states": {state: states[state] for state in jobs.STATES},
-            "incomplete": sum(states[state] for state in (*jobs.PENDING, "interrupted")),
-            "wait_s": timing(row["wait_s"] for row in queued),
-            "run_s": timing(row["run_s"] for row in queued),
-            "possible_duplicates": {"command": repeats(completed_jobs, "command_hash"),
-                                    "work": repeats(completed_jobs, "work")},
-        },
         "checkout_checks": {
             "available": available,
             "verdicts": {verdict: verdicts[verdict] for verdict in HISTORY_VERDICTS},
-            "wait_s": timing(None for row in completed_checks),
+            "wait_s": timing(row["wait_s"] for row in checks if row["verdict"] == "ADMITTED"),
             "run_s": timing(row["run_s"] for row in completed_checks),
             "possible_duplicates": {"command": repeats(completed_checks, "command_hash")},
         },
@@ -128,9 +139,9 @@ def html_table(headers, rows):
 
 
 def html_report(data):
-    queue, checks = data["queued_jobs"], data["checkout_checks"]
+    checks = data["checkout_checks"]
     since = datetime.fromisoformat(data["window"]["since"]).strftime("%Y-%m-%d %H:%M:%S UTC")
-    states, verdicts = queue["states"], checks["verdicts"]
+    verdicts = checks["verdicts"]
     check_summary = (f"{sum(verdicts.values()):,} checkout history records" if checks["available"]
                      else "checkout history unavailable")
     out = ["<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
@@ -143,30 +154,24 @@ def html_report(data):
            "<title>Private verification report</title></head><body>",
            "<h1>Private verification report</h1>",
            f"<p>Since {html.escape(since)} · {data['window']['days']}-day window</p>",
-           f"<p>{sum(states.values()):,} queue records · {queue['incomplete']:,} incomplete · {check_summary}</p>",
-           "<p>The two histories can describe the same run. Timing columns count observations within each history.</p>"]
+           f"<p>{check_summary}</p>",
+           "<p>Timing columns count observations; a wait is recorded only by a run under --heavy-lock.</p>"]
     labels = {"PASS": "passed", "FAIL": "failed", "REFUSED": "refused", "RECORDED": "baselines recorded"}
-    for title, history, counts, wait, runtime in (
-        ("Queued jobs across worktrees", queue, states, "Queue wait", "Worker runtime"),
-        ("Checks recorded in this checkout", checks, verdicts, "Wait time", "Completed check runtime"),
-    ):
-        out.append(f"<h2>{title}</h2>")
-        if history.get("available", True):
-            out.append("<p>" + " · ".join(f"{count:,} {labels.get(key, key)}"
-                                        for key, count in counts.items()) + "</p>")
-        out.append(html_table(
-            ("Timing", "Measured", "Unknown", "Median (s)", "95th percentile (s)"),
-            ((label, *(history[field][key] for key in ("known", "unknown", "median", "p95")))
-             for label, field in ((wait, "wait_s"), (runtime, "run_s")))))
+    out.append("<h2>Checks recorded in this checkout</h2>")
+    if checks["available"]:
+        out.append("<p>" + " · ".join(f"{count:,} {labels.get(key, key)}"
+                                    for key, count in verdicts.items()) + "</p>")
+    out.append(html_table(
+        ("Timing", "Measured", "Unknown", "Median (s)", "95th percentile (s)"),
+        ((label, *(checks[field][key] for key in ("known", "unknown", "median", "p95")))
+         for label, field in (("Heavy-slot wait", "wait_s"), ("Completed check runtime", "run_s")))))
 
-    matches = [(source, label, match["tree"], match["digest"], match["count"])
-               for source, history in (("Job queue", queue), ("Checkout checks", checks))
-               for key, label in (("command", "Exact command"), ("work", "Shared work key"))
-               for match in history["possible_duplicates"].get(key, ())]
+    matches = [(match["tree"], match["digest"], match["count"])
+               for match in checks["possible_duplicates"]["command"]]
     out += ["<h2>Possible duplicate checks</h2>",
-            "<p>Use these same-tree matches for inspection. Keep the required check evidence.</p>",
-            html_table(("History", "Match", "Git tree", "Digest", "Runs"), matches) if matches
-            else "<p>No repeated matches in either history.</p>"]
+            "<p>Use these same-tree matches of an exact command for inspection. Keep the required check evidence.</p>",
+            html_table(("Git tree", "Digest", "Runs"), matches) if matches
+            else "<p>No repeated matches.</p>"]
 
     tokens = data["repository_usage"]
     claude, codex = tokens["claude"], tokens["codex"]
@@ -186,18 +191,17 @@ def html_report(data):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--state", required=True)
-    ap.add_argument("--goal", type=jobs.identifier, required=True)
+    ap.add_argument("--goal", type=identifier, required=True)
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument("--html", action="store_true", help="emit self-contained HTML instead of JSON")
     args = ap.parse_args(argv)
     if not 1 <= args.days <= 365:
         ap.error("--days must be an integer from 1 to 365")
     try:
-        data = summarize(args.state, args.goal, args.days)
-        print(html_report(data) if args.html else jobs.encode(data))
+        data = summarize(args.goal, args.days)
+        print(html_report(data) if args.html else json.dumps(data, separators=(",", ":"), allow_nan=False))
     except (OSError, RuntimeError, ValueError, OverflowError):
-        print("report: unable to read the checkout, private state or check history", file=sys.stderr)
+        print("report: unable to read the checkout or check history", file=sys.stderr)
         return 2
     return 0
 

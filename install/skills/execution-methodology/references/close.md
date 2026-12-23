@@ -4,7 +4,7 @@
 
 `goal.py review --chief <claude|codex> --stage <design|plan|merge>` sends
 [reviewer prompt](../agents/reviewer.md) and `.runs/<id>/<stage>-review-packet.md` to the other
-vendor's CLI using [roles.md](roles.md). It creates `<stage>-review.md` (`review.md` for merge)
+vendor's CLI ([roles.md](roles.md)). It creates `<stage>-review.md` (`review.md` for merge)
 without overwriting. `done` requires one current merge header. Preserve old reviews unchanged.
 
 ```
@@ -19,7 +19,7 @@ verdict: PASS | BLOCK
 Never reclass blocking findings. Close with a `[Tn][Rn]` fix commit adding/changing its
 test; tick it, adding above `paths:`, `- [x] R1 resolved-by <sha> closes <test
 path>::<name> cause: <c>`; or remove the work: `- [x] R1 removed-by <sha> cause: <c>`. `<c>` is
-`context` (the packet lacked it), `logic` (the build was wrong) or `spec` (the criteria were).
+`context` (missing from the packet), `logic` (wrong build) or `spec` (wrong criteria).
 Park non-blocking findings.
 
 ## Milestone close
@@ -28,9 +28,9 @@ On a clean tree, retrieve `goal.py migration-proofs --goal <id>`; run declared [
 preservation with `--count none`.
 
 Clean tree → `gate.py receipt --goal <id> --name full_gate --cmd "<full_gate>"` and `--name e2e
---cmd "<e2e>"` → merge review (fix commits need fresh receipts) → `goal.py done` prints DONE →
-`goal.py packet` writes the PR body. After review passes and DONE, explicit founder authorization permits the branch push and PR.
-Merge, tag pushes, deploy and publish also need that authorization. Then:
+--cmd "<e2e>"` unless it is the same command: one receipt serves both → merge review (fix commits need fresh receipts) → `goal.py done` prints DONE →
+`goal.py packet` writes the PR body. After review passes and DONE, the branch push, PR, merge, tag pushes, deploy and publish each need
+explicit founder authorization. Then:
 
 1. The PR/milestone head is the commit `done` passed.
 2. Once the founder says to merge, run `gh pr merge <n> --merge`, adding `--delete-branch` only
@@ -49,7 +49,7 @@ For release preparation use [factory.md](factory.md). Prepared never authorizes 
 
 Next milestone uses the same branch.
 
-With `full_gate: modules`, the full gate is `gate.py receipt --goal <id> --modules all`. After a
+With `full_gate: modules`, the full gate is `gate.py receipt --goal <id> --modules all`; `e2e` keeps its receipt. After a
 failure, the same command keeps passed modules and retries a failed one once on the same tree; a
 second failure needs a fix commit.
 

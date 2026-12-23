@@ -5,8 +5,10 @@ description: Run Agentic Factory open milestones in docs/goals/<id>/plan.md. goa
 
 # Execution methodology
 
-You are the chief: the root session, in either harness. Read the last section first. `<skill>` is
-this skill's directory; its `scripts/` print usage with `--help`.
+You are the chief: the root session, in either harness. First, a project with
+`docs/agents/execution/runtime.json` is unmigrated: do nothing but ask the founder to migrate it
+(this methodology's `docs/runbooks/migrate-v5.md`). This skill's `scripts/`
+print usage with `--help`.
 
 ## What this is
 
@@ -19,19 +21,19 @@ Across projects and for release preparation, load [references/factory.md](refere
 
 ## The loop, per task
 
-1. `goal.py next` lists the ready tasks: open, in the active milestone, every task they `needs`
-   committed.
+1. `goal.py next` lists ready tasks: open, in the active milestone.
 2. Read the task and its `reads:` (`docs.py reads <Tn> --goal <id>` prints line ranges). Write a
    packet: goal, `writes`, `tests-may-change`, `reads`, the task's gate, stop conditions, your
    checkout's path and HEAD; paths, never text.
-3. Dispatch one builder per ready task, at most four builders at once, each in its own worktree
-   (`agents/builder.md`) under `.claude/worktrees/`, which the repository must ignore. Record each
-   builder's worktree, once reported, with `goal.py own --goal <id> <path>`. A task waits
-   until every task it `needs` is committed. Build only trivial tasks yourself.
+3. Dispatch one builder per ready task whose `needs` are committed, at most four builders at once,
+   each in its own worktree (`agents/builder.md`) under `.claude/worktrees/`, which the repository must
+   ignore; record each reported worktree with `goal.py own --goal <id> <path>`. Build only trivial tasks yourself.
 4. With your checkout clean, apply one builder's staged diff; remove its worktree and branch after the commit.
 5. Run the task's gate yourself: its `gate:`, the modules `goal.py next` names (`--modules a,b`),
-   or the plan's, one check at a time: `gate.py check --goal <id> --cmd "<gate>"`. Red goes back to a builder with the output; a task
-   that stays red is parked.
+   or the plan's, one check at a time: `gate.py check --goal <id> --cmd "<gate>"`. Red returns to a builder with the output.
+   Park, with one founder decision (split, re-scope or drop), a task after three rounds without its `[Tn]`
+   commit (one builder dispatch or chief repair each) or once its `writes` more than doubles after
+   approval, and a goal that waits only on something external.
 6. Scan the diff for private facts: names, home paths, emails, secrets.
 7. Commit `[Tn] <title>` with the tick and one Decisions line per default taken.
 8. Where the full gate takes 600 s or less, every third task commit start `gate.py receipt --name
@@ -71,8 +73,8 @@ needs: <earlier task ids>
 
 `goal.py lint` checks it. Ticks: `[ ]` open, `[x]` gate green and committed as `[Tn]`, `[!]` parked
 with a Parked line. A plan-only commit (subject `<id>: …`) changes only ticks, Decisions, Parked,
-`reads:`, `gate:` or `needs:`, or widens `writes:`/`tests-may-change:`, with a new Decisions line. A commit that
-deletes a file repairs the links naming it.
+`reads:`, `gate:` or `needs:`, or widens `writes:`/`tests-may-change:`, with a new Decisions line. A commit deleting
+a file repairs links naming it.
 
 ## Done, in words
 
@@ -90,11 +92,10 @@ deletes a file repairs the links naming it.
 
 ## Authority
 
-**Default and log a Decisions line:** names and file layout; choice among libraries already in the
-lockfile; test approach and fixtures; task order; internal interfaces not named in the Outcome;
-error-message wording; refactors inside the write set; widening `writes` outside `protected`;
-retry, timeout and dev-config values; which of two equivalent implementations; resolution of
-non-blocking findings.
+**Default and log a Decisions line:** names and file layout; libraries already in the lockfile; test
+approach and fixtures; task order; internal interfaces outside the Outcome; error-message
+wording; refactors inside the write set; widening `writes` outside `protected` to at most double;
+retry, timeout and dev-config values; which of equivalent implementations; non-blocking findings.
 
 **Park (`[!]` and a Parked line), continue other work:** any change to Outcome or frontmatter; a new
 external dependency, service, account or cost; any `protected` path; schema changes that drop,
@@ -122,8 +123,3 @@ The founder's own open session is the chief; no launcher starts it and no loop r
 skill loads in that root session on its own when a plan has an open milestone (D31), never inside
 a subagent (D31 says why). On the founder's word, run
 `goal.py resume`, read `plan.md`, and run the loop. Pushes require explicit founder authorization and pass the pre-push guard and harness prompts.
-
-## Before anything
-
-A project with `docs/agents/execution/runtime.json` is not migrated. Do nothing in it; tell the
-founder to migrate it first (`docs/runbooks/migrate-v5.md` in this methodology's source repository).

@@ -55,11 +55,9 @@ milestone state and the tail of `.runs/<id>/progress.md`; it stops when `goal.py
 Pushes go through the guard's `pre-push` hook, which `git-hooks.sh` installs in each clone
 ([github.md](github.md#the-guard)). Each builder stages changes in its own worktree.
 
-For an opt-in heavy check, use the installed scripts and the
-[local stdio binding](factory.md#session-bound-checks) from the intended clean checkout. The
-operator supplies one command and its exact tree when launching the tool. After a disconnect,
-reconnect with the same checkout and binding and call `factory_status` or `factory_wait`.
-The installer leaves client registration to the operator.
+For an opt-in heavy check, give the installed `gate.py` the shared `--heavy-lock FILE`
+([coordination under load](factory.md#coordination-under-load)). A busy slot waits, then runs;
+where Codex limits command time, run it in the background.
 
 ## Codex as the other vendor's reviewer
 
@@ -78,5 +76,5 @@ why the call is built by `goal.py`, whose model table `roles.md` states. The `--
 user servers and hooks out of the judge. Each call spends about 23K input tokens on the base prompt.
 `goal.py review` writes the review, its reviewer line naming the model, to `.runs/<id>/review.md`
 for merge, and `goal.py done` refuses one from any other model. When Codex is the chief, the same
-command with `--chief codex` runs `claude -p --model claude-opus-5-5 --effort high` with only
+command with `--chief codex` runs `claude -p --model claude-opus-5-6 --effort high` with only
 Read, Grep and Glob.

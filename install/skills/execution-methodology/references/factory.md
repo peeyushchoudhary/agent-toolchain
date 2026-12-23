@@ -12,17 +12,12 @@ Finish release blockers, integrate returned work, then select ready tasks.
 
 ## Share expensive checks
 
-For direct heavy `gate.py check`, `baseline` or `receipt`, share one stable `--heavy-lock FILE`
-as an absolute regular file outside checkouts and Git metadata. `gate: DEFERRED` (exit 3) runs
-no check. Do ordinary work and retry when free. Check surviving children after abnormal
-exit. Never tick deferred work.
-
-Bind `session.py` to one trusted command, clean checkout and tree, goal, session and job in
-a shared private mode 0700 state directory. Release outranks normal, then sample, on `heavy.lock`.
-Within each class the least recently admitted waiting repository goes first. Submit with
-`factory_submit`, reconnect with the original binding and call `factory_status` or
-`factory_wait` (0–60 seconds). Verify current evidence. Inspect surviving children before using
-`jobs.py acknowledge` for an interrupted running job. An interruption never replays.
+Give a `gate.py check`, `baseline` or `receipt` expected to exceed two minutes one shared
+`--heavy-lock FILE`, one stable absolute regular file outside checkouts and Git metadata. A busy
+slot prints `gate: waiting for the heavy slot` and waits; run it in the background where the harness
+limits command time. Nested heavy checks exit 2. Never clear `AGENTIC_FACTORY_HEAVY` inside a check.
+Stop a gate together with its command. Inspect a holder that seems stuck. Check a holder's surviving
+children after an abnormal exit before rerunning heavy work.
 
 ## Retire a worktree
 
@@ -42,7 +37,7 @@ in isolation using synthetic data. Prepared means documentary completeness and r
 `authorized` false. A human checks the evidence. Push, merge, deploy and publish require
 explicit founder authorization.
 
-Use `report.py` weekly to review wait, runtime, possible nested checks and repository tokens
+Use `report.py` weekly to review heavy-slot wait, runtime, possible nested checks and repository tokens
 over its default seven-day window.
 Mark missing data unknown. Compare accepted work, repairs and founder effort. Keep, adjust or
 revert one practice while retaining required evidence and keeping other projects running.

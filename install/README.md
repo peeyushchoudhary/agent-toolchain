@@ -28,16 +28,18 @@ for partial adoption, weekly comparison and rollback. Installation grants no ext
 | `agents/{builder,reviewer,scout}.md` (in the skill), marked | `~/.claude/agents/` | — |
 | `agents/{builder,reviewer,scout}.toml` (in the skill), marked | — | `$CODEX_HOME/agents/` |
 
-Both skill copies include `jobs.py`, `session.py`, `report.py`, `usage.py` and `workspaces.py`.
-Local stdio use is opt-in. The operator supplies the client launch binding and private queue
-state. See [session checks](../docs/runbooks/factory.md#session-bound-checks) and
+Both skill copies include `report.py`, `usage.py` and `workspaces.py`. See the
+[weekly report](../docs/runbooks/factory.md#weekly-improvement) and
 [worktree retirement](../docs/runbooks/factory.md#retire-an-integrated-worktree).
 The [disposable rehearsal](skills/execution-methodology/tests/e2e_run.sh) exercises both installed
 copies with local processes and synthetic data.
 
 A global file whose content differs is backed up beside it as `<name>.bak-<YYYYmmdd-HHMMSS>` first;
 an equal one is not touched. The skill is staged and swapped in by rename, so a failed copy leaves
-the working install intact. Files an earlier install left in the skill are kept and reported. The installer registers no
+the working install intact. Files an earlier install left in the skill are kept and reported, except
+the scripts an earlier package shipped and this one retired (`RETIRED_SCRIPTS`): a plain install removes
+them from both homes; with an install record it names a copy edited in place, and without one it removes
+them with no edit warning. The installer registers no
 hook: the founder's open session is the chief and resumes a goal from `goal.py resume`. The one edit
 it makes to `settings.json` or `hooks.json` is to drop the Stop registration a v7.0 install wrote
 (the file is backed up first; one holding nothing else is removed).

@@ -47,8 +47,10 @@ hooks_of()  { if [ "$1" = "$CLAUDE" ]; then echo "$1/settings.json"; else echo "
 #   RETIRED_FILES    paths under skills/; one ending in / is a directory (v7 installs no tests/)
 # RETIRED_HOOK_NEEDLES is one phrase: a hook registration whose command holds it was written by an
 # earlier version of this installer, and a plain install or uninstall drops it (D30: no Stop hook).
+# RETIRED_SCRIPTS are paths under skills/<skill>/ an earlier package shipped; a plain install removes them.
 # BEGIN retire-v5 list
 RETIRED_HOOK_NEEDLES="goal.py stop-hook"
+RETIRED_SCRIPTS="scripts/jobs.py scripts/session.py"
 RETIRED_SKILLS="methodology-management project-onboarding project-migration project-conformance agent-persona-factory gate-sandbox agent-personas progressive-disclosure graph-navigation"
 RETIRED_PERSONAS="acceptance architect chief-of-staff contract-architect developer docs-steward migration-validator planner product-steward scout security-validator senior-developer test-judge advisor builder chief reviewer security-reviewer"
 RETIRED_HOOKS="goal-session.sh disclosure-check.sh preflight.sh graphify-query-advisor.py graphify-session-lessons.sh"
@@ -72,14 +74,15 @@ retired_entry() {  # retired_entry REL: print the RETIRED_FILES entry that cover
 # extras SRC DEST: files DEST has and SRC lacks, ignoring __pycache__ (carried forward, reported).
 extras() { [ -d "$2" ] && (cd "$2" && find . \( -type f -o -type l \) -not -path '*/__pycache__/*') |
   sed 's|^\./||' | while IFS= read -r rel; do [ -e "$1/$rel" ] || [ -L "$1/$rel" ] || echo "$rel"; done; }
-# manifest write|check DIR FILE SRC: the hash of each file under DIR that the package SRC ships, as this
-# installer left it; or the shipped files whose hash no longer matches it: an installed copy edited in
-# place, which this install replaces. Carried-forward files are neither recorded nor named, and a link
-# is hashed as its target's name, never followed.
+# manifest write|check DIR FILE SRC [REL...]: the hash of each file under DIR that the package SRC ships,
+# as this installer left it; or the shipped files, and the RELs, whose hash no longer matches it: an
+# installed copy edited in place, which this install replaces or removes. Carried-forward files are
+# neither recorded nor named, and a link is hashed as its target's name, never followed.
 manifest() {
   python3 - "$@" <<'PY'
 import hashlib, os, sys
 mode, root, path, src = sys.argv[1:5]
+also = set(sys.argv[5:])
 def digest(p):
     try:
         data = os.readlink(p).encode() if os.path.islink(p) else open(p, "rb").read()
@@ -91,7 +94,7 @@ def shipped():
         dirs[:] = sorted(x for x in dirs if x != "__pycache__")
         for n in sorted(names):
             rel = os.path.relpath(os.path.join(d, n), root)
-            if os.path.lexists(os.path.join(src, rel)):
+            if os.path.lexists(os.path.join(src, rel)) or rel in also:
                 yield rel, digest(os.path.join(root, rel))
 if mode == "write":
     with open(path, "w") as fh:
@@ -107,25 +110,29 @@ else:
 PY
 }
 # Staged beside the old copy and swapped in by rename, so a failed copy leaves the working install
-# (whose guard.py every repository's git hooks call) intact. tests/ is not shipped.
+# (whose guard.py every repository's git hooks call) intact. tests/ is not shipped. RETIRED_SCRIPTS
+# are not carried forward: the swap removes them.
 install_skill() {  # install_skill ROOT
-  local src="$HERE/skills/$SKILL" dest="$1/skills/$SKILL" st="$1/skills/.$SKILL.new" old="$1/skills/.$SKILL.old" rel kept
-  kept="$(extras "$src" "$dest")"
+  local src="$HERE/skills/$SKILL" dest="$1/skills/$SKILL" st="$1/skills/.$SKILL.new" old="$1/skills/.$SKILL.old" rel kept gone retired
+  retired="$(printf '%s\n' $RETIRED_SCRIPTS)" kept="$(extras "$src" "$dest")"
+  gone="$(printf '%s\n' "$kept" | grep -xF "$retired")" kept="$(printf '%s\n' "$kept" | grep -vxF "$retired")"
   [ -z "$kept" ] || while IFS= read -r rel; do say "kept $dest/$rel (not in this package)"; done <<< "$kept"
   local record="$1/skills/.$SKILL.installed"
-  if [ -z "$(diff -rq -x __pycache__ -x tests "$src" "$dest" 2>&1 | grep -vF "Only in $dest")" ]; then
+  if [ -z "$gone" ] && [ -z "$(diff -rq -x __pycache__ -x tests "$src" "$dest" 2>&1 | grep -vF "Only in $dest")" ]; then
     [ "$DRY" -eq 1 ] || [ -f "$record" ] || manifest write "$dest" "$record" "$src" ||
       say "warning: could not write $record; the next install cannot name in-place edits"
     say "unchanged $dest"; return 0; fi
   if [ -f "$record" ] && [ -d "$dest" ]; then
     local edited
-    if edited="$(manifest check "$dest" "$record" "$src")"; then
-      while IFS= read -r rel; do [ -z "$rel" ] ||
+    if edited="$(manifest check "$dest" "$record" "$src" $gone)"; then
+      while IFS= read -r rel; do [ -z "$rel" ] || if [ -e "$src/$rel" ] || [ -L "$src/$rel" ]; then
         say "warning: $dest/$rel was edited in place since the last install; install/ is its only source, so this install replaces it"
+      else say "warning: $dest/$rel was edited in place since the last install; it is retired, so this install removes it"; fi
       done <<< "$edited"
     else say "warning: could not check $dest against $record; in-place edits, if any, are replaced unnamed"; fi
   fi
-  [ "$DRY" -eq 1 ] && { say "would: copy $src (without tests/) to $dest"; return 0; }
+  [ "$DRY" -eq 1 ] && { for rel in $gone; do say "would: remove $dest/$rel (retired)"; done
+    say "would: copy $src (without tests/) to $dest"; return 0; }
   rm -rf "$st" "$old" && mkdir -p "$1/skills" && cp -R "$src" "$st" && rm -rf "$st/tests" &&
     find "$st" -name __pycache__ -prune -exec rm -rf {} + && chmod +x "$st"/scripts/* || { rm -rf "$st"; return 1; }
   while IFS= read -r rel; do [ -n "$rel" ] || continue
@@ -133,6 +140,7 @@ install_skill() {  # install_skill ROOT
   done <<< "$kept"
   if { [ ! -e "$dest" ] || mv "$dest" "$old"; } && mv "$st" "$dest"; then
     rm -rf "$old"; say "installed $dest"
+    for rel in $gone; do say "removed $dest/$rel (retired)"; done
     manifest write "$dest" "$record" "$src" || say "warning: could not write $record; the next install cannot name in-place edits"
     return 0; fi
   [ -e "$dest" ] || [ ! -e "$old" ] || mv "$old" "$dest"; rm -rf "$st"; return 1

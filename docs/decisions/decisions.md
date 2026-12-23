@@ -1,8 +1,8 @@
 ---
-summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records session-bound checks, private reporting and local worktree retirement.
+summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records private reporting and local worktree retirement; D45 replaces its queue with a waiting lock, and D46 sets every role's current model and effort.
 read-when: Making or citing a decision, or asking why the methodology is the way it is
 covers: []
-last-verified: 2026-12-13
+last-verified: 2026-12-23
 ---
 
 # Decisions
@@ -55,7 +55,10 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | [D40](#d40--a-full-gate-that-failed-only-on-named-tests-is-completed-by-rerunning-those-tests) | 2026-10-19 | A full gate that failed only on named tests is completed by rerunning those tests | standing; reverses the per-test rerun D33 rejected |
 | [D41](#d41--the-gpt-6-astra-reviewer-runs-at-medium-effort) | 2026-11-01 | The gpt-6-astra reviewer runs at medium effort | standing; amends D37's reviewer effort |
 | [D42](#d42--agentic-factory-keeps-local-development-and-release-authority-separate) | 2026-12-12 | Agentic Factory adds local coordination and release preparation | standing |
-| [D44](#d44--session-bound-checks-and-local-worktree-retirement) | 2026-12-13 | Session-bound checks and local worktree retirement | standing |
+| [D43](#d43--pin-the-current-model-in-each-factory-role) | 2026-12-12 | Pin the current model in each Factory role | standing; its Claude pins amended by D46 |
+| [D44](#d44--session-bound-checks-and-local-worktree-retirement) | 2026-12-13 | Session-bound checks and local worktree retirement | standing for usage, reporting and worktree retirement; its job queue and session tool superseded by D45 |
+| [D45](#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15) | 2026-12-23 | A waiting heavy lock, one shared receipt and a stop rule (S-15) | standing; supersedes D44's queue and session tool |
+| [D46](#d46--a-current-model-and-a-stated-effort-for-every-role-s-15) | 2026-12-23 | A current model and a stated effort for every role (S-15) | standing; amends D43's Claude pins |
 
 ---
 
@@ -705,3 +708,74 @@ Audit selected roots offline. After local integration, preview a single recorded
 apply only with explicit idleness and a fresh verification of ownership, ancestry and contents.
 Keep retained paths and branches. The separate post-merge cleanup, installed instruction
 ceilings and founder authority continue to apply.
+
+## D45 — A waiting heavy lock, one shared receipt and a stop rule (S-15)
+
+**Chose:**
+- **Waiting lock.** A busy `--heavy-lock` prints `gate: waiting for the heavy slot` once, waits,
+  then runs and records one `wait` row with `wait_s`, 0 when the slot was free. Exit 3 and
+  `gate: DEFERRED` are gone. The holder sets `AGENTIC_FACTORY_HEAVY=1` for its children, and a
+  heavy check started inside another exits 2 at once.
+- **Two accepted limits.** A command that clears its environment (`env -i`) hides the marker, so a
+  heavy check nested that way waits for its own parent until someone interrupts it. The slot
+  belongs to the gate process: when that process alone is killed, a waiter starts even if the
+  killed gate's command still runs, so two heavy checks may overlap; that costs time and can fail
+  a check, but never records a result that did not happen. Never clear the marker inside a check,
+  and stop a gate together with its command.
+- **One receipt.** When `full_gate` already runs the milestone's e2e with the same assertions and
+  the same build, planning gives `e2e` the same command, and one receipt serves both.
+- **Stop rule.** The chief parks, with one founder decision (split, re-scope or drop), a task after
+  three rounds without its `[Tn]` commit or once its `writes` more than doubles after approval, and
+  a goal that waits only on something external. A round is one builder dispatch or chief repair.
+
+This supersedes D44's job queue and session tool: `jobs.py`, `session.py` and `report.py --state`
+with its `queued_jobs` field are removed, and `install.sh` removes the two scripts from both
+harness homes on upgrade. D44's usage accounting, private report and worktree retirement stand.
+
+**Over:** repairing the queue, which needed a clean committed tree that task gates never have;
+waiting as a second option beside DEFERRED; letting the command inherit the lock, or a nested check
+share its holder's slot; finding a nested holder by process ancestry; enforcing the stop rule in
+`done` or `lint` ([design](../goals/S-15/design.md#rejected-options)).
+
+**Why:** in ten days one product repository spent 58.8 h in full gates and browser suites, most of
+it repeated, replaced or failed, and the queue ran one 31 s job
+([measurement](../product/measurements.md#2026-12-23--december-gate-time-s-15)). The founder
+approved deleting the queue and adding the stop rule on 2026-12-23. No saving is claimed until the next
+five closed goals are compared ([weekly improvement](../runbooks/factory.md#weekly-improvement)).
+
+## D46 — A current model and a stated effort for every role (S-15)
+
+**Chose:** [the role table](../../install/skills/execution-methodology/references/roles.md):
+
+| Role | Claude | Codex |
+|---|---|---|
+| Builder | `claude-opus-5-6` at `medium` | `gpt-6.2-sol` at `high` |
+| Reviewer | `claude-opus-5-6` at `high` | `gpt-6.3-astra` at `medium` |
+| Scout | `claude-haiku-5-5` at `medium` | `gpt-6-luna` at `high` |
+| Chief | `claude-opus-5-6`, session setting | `gpt-6.3-astra`, session setting |
+
+This amends D43's Claude pins, from `claude-opus-5-5` to `claude-opus-5-6`, and gives the scouts
+an effort where they had none. The Codex builder and reviewer are unchanged; D41's reviewer effort
+stands. A merge review naming `claude-opus-5-5` no longer passes row 8, so a goal in flight whose
+review names it needs a new review, as D43 says.
+
+**Over:** Sonnet 5.6 or Sol-class pricing for the Claude builder, half the price of Opus with no
+recorded run here showing it holds quality; Fable 5.2 for the reviewer, twice the price with no
+recorded miss a stronger reviewer would have caught; accepting both Opus versions in `REVIEWERS`,
+which keeps a superseded pin alive ([design](../goals/S-15/design.md#why-these-models)).
+
+**Why:**
+- Opus 5.6 replaces 5.5 at the same price. Its vendor says to start at `medium` and retest,
+  because a level does not mean the same amount of thinking as on 5.5.
+- The Claude builder runs at `medium` because the gate and the merge review stand behind it. In
+  December its 27 builds at `high` took a median 41.8 minutes, against 7.7 for 84 Codex builds;
+  the tasks differ, so this shows where time goes, not which is better
+  ([measurement](../product/measurements.md#2026-12-23--december-roles-s-15)).
+- The Claude reviewer stays at `high`: nothing checks the reviewer, and one recorded December run
+  is no evidence for lowering it.
+- Explicit scout efforts survive a changed default or environment. Haiku's vendor warns that `low`
+  skips searches; Luna's says to start at `high`, and a Luna scout took a median 0.6 minutes.
+
+**Return rule:** the next ten Claude builds are compared with December on minutes, output tokens
+and rounds per task. If more than two need a second round because the work was wrong or
+incomplete, the Claude builder returns to `high`.

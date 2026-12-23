@@ -1,5 +1,5 @@
 ---
-summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, index, anchors, generated pointers and stale warnings); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only review by the other vendor per stage, one guard, two founder touchpoints. Includes optional session checks, private reporting and worktree retirement. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
+summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, index, anchors, generated pointers and stale warnings); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only review by the other vendor per stage, one guard, two founder touchpoints. Includes the shared heavy-check lock, private reporting and worktree retirement. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
 read-when: Changing anything under `install/`, or asking how a goal runs, what v7 replaced, its risks or its rollback
 covers: [install/**]
 last-verified: 2026-12-13
@@ -28,27 +28,17 @@ Approval is valid only at HEAD or an ancestor. Milestone tags must resolve to co
 Input slots identify repositories without exposing paths. No sibling discovery, project commands
 or network reads run. Selection remains manual. Recheck local changes and write overlap before dispatch.
 
-Heavy `gate.py check|baseline|receipt` invocations may share `--heavy-lock FILE`, one stable
-absolute regular file in a trusted private directory outside checkouts and Git metadata.
-Nonblocking POSIX flock covers execution and evidence updates. Never unlink the file.
-Busy admission prints `gate: DEFERRED` and exits 3 before work or evidence changes.
-Retry after the holder finishes, checking surviving children after abnormal exit. Ordinary checks
-remain available. Required samples, retries, full gates and receipts retain their rules.
+Heavy `gate.py check|baseline|receipt` invocations, those expected to exceed two minutes, may
+share `--heavy-lock FILE`, one stable absolute regular file in a trusted private directory outside
+checkouts and Git metadata. POSIX flock covers execution and evidence updates. Never unlink the file.
+A busy slot prints `gate: waiting for the heavy slot` and waits; nothing is read or written before
+admission, and an admitted run under a goal records one `wait` row with `wait_s`. The holder sets
+`AGENTIC_FACTORY_HEAVY=1` for its children, so a heavy check started inside another exits 2 at once.
+Where the harness limits command time, run a locked check in the background; inspect a holder that
+seems stuck. Check a holder's surviving children after an abnormal exit before rerunning heavy work.
+Ordinary checks remain available. Required samples, retries, full gates and receipts retain their rules.
 
-`jobs.py` adds opt-in admission to the same single slot. A short scheduling lock protects the
-private ledger. At job boundaries release outranks normal and sample. Within a class the
-least recently admitted waiting repository goes first and each project is FIFO. Running
-jobs finish without preemption. Direct callers and higher priorities can delay queued work.
-Each job has a worker lease and binds repository, checkout, goal, session, job ID, tree and
-invocation. The worker checks the clean tree and tracked file identities at admission and
-before recording success. Tree drift and tracked edits, including an edit restored during
-the run, invalidate the result. A stopped running job blocks queued admission until an
-operator inspects descendants and acknowledges it.
-
-`session.py` exposes one explicit command binding over local MCP stdio. Accepted workers
-can outlive a connection. Status and bounded wait recover their private result using the
-original binding. The session label routes within the local user boundary. `report.py`
-keeps goal-scoped queue history separate from the current checkout's check history and
+`report.py` reads the current checkout's check history, where only heavy runs record a wait, and
 labels repository-wide token usage separately. A rolling window compares wait and runtime
 in seconds and same-tree digests flag possible repeats for inspection.
 
@@ -98,11 +88,11 @@ Push, merge, deploy and publish require explicit founder authorization.
   [repository.md](../../install/skills/execution-methodology/references/repository.md) carries the
   README, layout and lifecycle rules every repository follows.
 - **Roles** ([roles.md](../../install/skills/execution-methodology/references/roles.md)) use exact
-  model IDs. The builder uses high effort in its own worktree. The scout uses a small model for read-only
+  model IDs and stated efforts. The builder works in its own worktree. The scout uses a small model for read-only
   searches. The other vendor handles read-only review. Agent files
   ship to both harnesses, marked: `agents/*.md` to `~/.claude/agents/`, `agents/*.toml` to
   `$CODEX_HOME/agents/` ([personas.md](personas.md) holds the evidence). The caps are structural:
-  one builder per task, at most four at once, one review round per stage, the builder's and the
+  one builder per task at a time, at most four at once, one review round per stage, the builder's and the
   scout's `maxTurns`, at most five planning questions.
 - **Gates sized at planning (v7.2, D32).** Each task names its `gate:`, at most 600 s alone, and the
   tasks it `needs:`; `goal.py next` lists the ready ones and the chief dispatches a builder per
@@ -169,7 +159,7 @@ Push, merge, deploy and publish require explicit founder authorization.
 - **One review by the other vendor** per stage, read-only and adversarial, with `agents/reviewer.md`,
   run only by `goal.py review --chief <claude|codex> --stage <s>`, which passes the exact model and
   effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
-  Claude chiefs use `gpt-6.3-astra` at `medium`, Codex chiefs use `claude-opus-5-5` at `high`.
+  Claude chiefs use `gpt-6.3-astra` at `medium`, Codex chiefs use `claude-opus-5-6` at `high`.
   The wrapper passes the reviewer body and restricts CLI tools or sandbox access. Tests check
   model/effort agreement, read-only declarations and twin bodies. DONE checks review ancestry,
   exactly one merge header matching the current CLI, model and effort, and blocking closures.

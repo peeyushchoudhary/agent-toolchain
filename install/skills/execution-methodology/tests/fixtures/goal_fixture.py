@@ -150,7 +150,9 @@ def scratch_home() -> str:
 
 
 def env(**extra):
-    e = {k: v for k, v in os.environ.items() if k not in ("GOAL_ROLE", "GATE_FIXTURE_MODE", "FIXTURE_FAIL")}
+    """The fixture's environment: never inside the caller's heavy check, so its own --heavy-lock runs are not refused."""
+    e = {k: v for k, v in os.environ.items()
+         if k not in ("GOAL_ROLE", "GATE_FIXTURE_MODE", "FIXTURE_FAIL", "AGENTIC_FACTORY_HEAVY")}
     home = scratch_home()
     e.update(GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.invalid",
              GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.invalid",
