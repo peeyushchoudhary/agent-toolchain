@@ -94,5 +94,8 @@ their minutes, and passing full gates replaced after review, whose target is zer
 - 2026-12-23 T2: existing sentences were shortened to stay under the word ceilings, with every rule kept; the fix stage's exit codes and block count are in the Codex runbook; the security checklist names both reviewers (default).
 - 2026-12-23 T3: `writes` gains the architecture page, whose summary still says one review per stage and feeds the generated index (default).
 - 2026-12-23 T3: D47 amends D29's single review round; the comparison covers goals that use the new order, with review minutes noted privately (default).
+- 2026-12-23 merge review: BLOCK with R1 to R10, each code or text finding closed by its own fix commit and test. R1 refuses to replace a verdict it
+  cannot read. R2 and R3 give the reviewer the commit list and the security checklist as files inside the checkout. R4 exempts ticks only in task
+  headings. R5 says a fix review is never edited. R6 needs a pinned merge review. R10 reruns T1's gate on the final content (default).
 
 ## Parked
