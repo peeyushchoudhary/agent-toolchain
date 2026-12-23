@@ -1635,7 +1635,8 @@ def fix_prompt(ctx, reviewed, head, out, context):
     touches = ctx.plan["meta"].get("touches") or []
     checklist = out.with_suffix(".checklist.md")  # a copy inside the checkout, which every reviewer may read
     if any(t in touches for t in ("data", "auth", "external")):
-        shutil.copyfile(Path(__file__).resolve().parent.parent / "references" / "security-checklist.md", checklist)
+        shutil.copyfile(Path(__file__).resolve().parent.parent / "references" / "security-checklist.md", tmp)
+        os.replace(tmp, checklist)  # whole, as the diff and the commits are: a reader never sees a partial copy
     return "\n".join([
         f"Stage: fix. Review everything that changed since the merge review, {reviewed}..{head}.", "",
         "Read each of these in full:", f"- the difference: {diff}", f"- its commits: {commits}", f"- the merge review: {ctx.runs / 'review.md'}",

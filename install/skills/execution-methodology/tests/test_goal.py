@@ -2164,6 +2164,34 @@ class FixReviewTest(ReviewerCase):
                 self.repo.commit("F-9: a plan edit")
                 self.assertEqual(self.row8(), [] if row is None else [f"{self.repo.git('rev-parse', 'HEAD')[:10]} after reviewed: {row}"])
 
+    def test_concurrent_fix_reviews_preserve_complete_security_checklist(self):
+        # A second call's copy never truncates the file a first call's reviewer is reading: it is renamed into place whole.
+        self.repo.edit(PLAN, "touches: [none]", "touches: [auth]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.change()
+        ctx = goal.Ctx(self.repo.dir, self.repo.dir / PLAN)
+        reviewed, head, key = goal.fix_question(ctx)
+        out = ctx.runs / f"fix-review-{key}.md"
+        whole = (GOAL.parents[1] / "references/security-checklist.md").read_bytes()
+        goal.fix_prompt(ctx, reviewed, head, out, "")
+        checklist = out.with_suffix(".checklist.md")
+        self.assertEqual(checklist.read_bytes(), whole)
+        from unittest import mock
+        seen = []
+
+        def half_copied(src, dst):
+            Path(dst).write_bytes(whole[:10])
+            seen.append((Path(dst), checklist.read_bytes()))
+            Path(dst).write_bytes(whole)
+        with mock.patch.object(goal.shutil, "copyfile", half_copied), open(checklist, "rb") as first_reader:
+            goal.fix_prompt(ctx, reviewed, head, out, "")
+            self.assertEqual(first_reader.read(), whole)
+        self.assertEqual([(dst != checklist, data) for dst, data in seen], [(True, whole)])
+        self.assertEqual(checklist.read_bytes(), whole)
+        self.assertEqual(sorted(p.name for p in ctx.runs.glob("fix-review-*")),
+                         sorted(f"fix-review-{key}.{end}" for end in ("diff", "commits", "checklist.md")))
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()
