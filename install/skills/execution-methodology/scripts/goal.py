@@ -1607,9 +1607,12 @@ def review_argv(chief, prompt, root, out):
 def fix_question(ctx):
     """(reviewed, head, key): what a fix review judges now; ValueError when there is nothing to judge."""
     review = ctx.runs / "review.md"
-    reviewed = merge_reviewed(ctx, review.read_text()) if review.is_file() else None
+    text = review.read_text() if review.is_file() else ""
+    reviewed = merge_reviewed(ctx, text)
     if not reviewed:
         raise ValueError("the fix stage needs a merge review.md whose reviewed: is HEAD or its ancestor")
+    if not pinned_reviewer(text, "merge"):
+        raise ValueError("review.md lacks its one pinned merge reviewer; the fix stage follows a merge review from goal.py review")
     head = git(ctx.root, "rev-parse", "HEAD")
     if any(not l[3:].startswith(".runs/") for l in
            git(ctx.root, "status", "--porcelain", "--untracked-files=all").splitlines()):

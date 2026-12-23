@@ -2136,6 +2136,19 @@ class FixReviewTest(ReviewerCase):
                 self.assertRow(8, DIFFERS)
                 self.repo.review("No findings.\n")
 
+    def test_fix_stage_requires_pinned_merge_review(self):
+        head = self.change()
+        for text in (f"reviewed: {self.repo.reviewed()}\n",
+                     f"reviewer: someone (read-only), 2026-01-01, merge\nreviewed: {self.repo.reviewed()}\nverdict: PASS\n"):
+            with self.subTest(text):
+                self.repo.write(".runs/F-9/review.md", text)
+                res = self.fix_stage()
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("pinned merge reviewer", res.stderr)
+                self.assertFalse(self.argv.exists(), "no reviewer ran")
+                self.assertEqual(list(self.repo.path(".runs/F-9").glob("fix-review-*")), [])
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), head)
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()
