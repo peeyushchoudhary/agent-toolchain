@@ -265,8 +265,8 @@ is compared over the next five closed goals that use it, against the
 [review and gate minutes](../product/measurements.md#2026-12-23--review-and-gate-minutes-s-16): fix
 reviews per goal and their minutes, and passing full gates replaced after review, whose target is
 zero. Count the fix reviews from the goal's `.runs/<id>/fix-review-<key>.md` files and the replaced
-gates from its `checks.jsonl`: each passing `full_gate` at close on a tree other than the one DONE
-passed on. The log names neither cause nor purpose, so each counts, a step 8 sample included; a goal that
+gates from its `checks.jsonl`: each passing `full_gate` at close whose tree is none of the trees the goal's
+milestones closed on, which are the trees of its `goal/<id>/<milestone>` tags. The log names neither cause nor purpose, so each counts, a step 8 sample included; a goal that
 ran samples states their number beside the count. No command records a review's minutes, so note them privately when it runs; a missing note is
 unknown. Claim no saving before the five are measured.
 

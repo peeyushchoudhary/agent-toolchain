@@ -240,9 +240,11 @@ class FilesAndNames(unittest.TestCase):
                 self.assertIn(figure, section)
         weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
         for words in ("fix reviews per goal and their minutes", "passing full gates replaced after review, whose target is zero",
-                      "names neither cause nor purpose, so each counts, a step 8 sample included"):
+                      "names neither cause nor purpose, so each counts, a step 8 sample included",
+                      "whose tree is none of the trees the goal's milestones closed on", "`goal/<id>/<milestone>` tags"):
             with self.subTest(required=words):
                 self.assertIn(words, weekly)
+        self.assertNotIn("the one DONE passed on", weekly)  # S-17: a goal closes on one tree per milestone
 
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]

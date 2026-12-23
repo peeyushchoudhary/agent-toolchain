@@ -16,7 +16,7 @@ records test fails when D35's choice changes (AC2). See [spec](spec.md). No scri
 
 ## Tasks
 
-### [ ] T1 — Count replaced gates per milestone; assert what D35 chose
+### [x] T1 — Count replaced gates per milestone; assert what D35 chose
 writes: docs/runbooks/factory.md, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_records.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py, install/tests/test_records.py
 reads: docs/goals/S-17/spec.md, docs/runbooks/factory.md#weekly-improvement, docs/decisions/decisions.md#d35--the-pilot-and-its-stop-rule-have-ended-s-9, install/tests/test_records.py, install/skills/execution-methodology/tests/test_rules.py
@@ -34,5 +34,6 @@ AC1, AC2.
 See each new assertion fail before the runbook change (AC1) or against a copy of the section with the sentence removed (AC2).
 
 ## Decisions
+- 2026-12-23 T1: built by the chief as a trivial task; both new assertions seen failing first (default).
 
 ## Parked
