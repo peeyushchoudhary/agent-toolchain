@@ -30,7 +30,7 @@ and every phrase a test asserts.
    word. A goal of at most two tasks with touches: [none], no design.md and an approved commit adding only its own pages takes the
    two-line spec and no plan review.` (code spans as in the file's style).
 4. **Stuck task (AC4).** `SKILL.md` loop step 5: after `(one builder dispatch or chief repair each)` add `, 8 active hours
-   without it (builder, gate, repair time; never waits), checked mid-build too,`. The step ends with: `A message ending a turn states
+   without it (waits excluded), checked mid-build too,`. Active means builder, gate and repair time. The step ends with: `A message ending a turn states
    each open task's rounds and active hours.` Active hours are the chief's own count from builder returns and `gate.py check`
    durations; no command records them, so the figure is an estimate. Time waiting for the founder, the heavy lock or another task
    does not count. A founder's word to continue a parked task is the founder decision the step asks for.

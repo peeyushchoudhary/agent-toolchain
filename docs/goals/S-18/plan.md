@@ -44,8 +44,8 @@ Tests, in `test_rules.py` class `Close` unless said, each seen failing first:
 - `test_the_chief_resumes_the_next_approved_goal`: `SKILL.md` Resuming holds `After a goal's last milestone closes`, `resume the next
   goal holding an approval tag and an open milestone`, `on its own branch` and `with none, report and stop`; `chief places it only when
   told` is still in the file.
-- Class `Loop`, `test_a_task_parks_after_eight_active_hours`: loop step 5 holds `8 active hours without it (builder, gate, repair
-  time; never waits), checked mid-build too` and `states each open task's rounds and active hours`, and no `first dispatch`; the
+- Class `Loop`, `test_a_task_parks_after_eight_active_hours`: loop step 5 holds `8 active hours without it (waits excluded), checked
+  mid-build too` and `states each open task's rounds and active hours`, and no `first dispatch`; the
   phrases its S-15 test asserts stay.
 - `test_proofs_are_called_only_when_declared`: `close.md` holds `where the goal declares test migrations`.
 - `test_the_design_is_reviewed_with_the_plan`: `SKILL.md` Review has no line starting `- **design**` and its `plan` bullet holds
