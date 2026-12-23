@@ -12,6 +12,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO = SKILL.parents[2]
@@ -225,6 +226,24 @@ class FilesAndNames(unittest.TestCase):
             with self.subTest(required=words):
                 self.assertIn(words, weekly)
 
+    def test_the_review_order_decision_is_recorded(self):
+        # S-16 (D47): the decision is indexed, D29 is marked, and the measured minutes and the next comparison are recorded.
+        rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| [D")}
+        self.assertIn("(#d47--", rows["| [D47"])
+        self.assertIn("standing", rows["| [D47"])
+        self.assertIn("amended by D47", rows["| [D29"])
+        measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
+        section = " ".join(measured.split("\n## 2026-12-23 — Review and gate minutes", 1)[1].split("\n## ", 1)[0].split())
+        for figure in ("11 of 14", "1.0 to 1.1 min", "2.1 min", "11 to 13 min", "10.5 h", "No improvement is claimed"):
+            with self.subTest(figure=figure):
+                self.assertIn(figure, section)
+        weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
+        for words in ("fix reviews per goal and their minutes", "passing full gates replaced after review, whose target is zero",
+                      "names neither cause nor purpose, so each counts, a step 8 sample included"):
+            with self.subTest(required=words):
+                self.assertIn(words, weekly)
+
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)
@@ -338,6 +357,10 @@ class Loop(unittest.TestCase):
         for words in ("every third task commit", "newest", "600 s", "only at close"):
             self.assertIn(words, step)
 
+    def test_no_sample_new_or_pending_starts_after_the_last_task(self):
+        # S-16, AC1: the milestone's full gate follows its merge review, so no sample may start before it.
+        self.assertIn("none, new or pending, starts once a milestone's last task is committed", loop_step(8))
+
     def test_background_gate_worktree_is_removed_when_run_finishes(self):
         self.assertIn("remove that worktree when the run ends", loop_step(8))
 
@@ -388,6 +411,73 @@ class Close(unittest.TestCase):
                       "merge review", "goal.py done"):
             self.assertIn(words, text)
         self.assertLess(text.index("goal.py migration-proofs"), text.index("goal.py done"))
+
+    def assert_order(self, text, *words):
+        at = 0
+        for w in words:
+            found = text.find(w, at)
+            self.assertGreaterEqual(found, 0, f"{w} missing or out of order")
+            at = found + len(w)
+
+    def test_close_reviews_before_the_full_gate(self):
+        # S-16, AC1: review, fixes and their review come before the proofs and receipts, on every page that gives the order.
+        architecture = REPO / "docs" / "architecture" / "methodology.md"
+        self.assert_order(flat(CLOSE).split("## Milestone close", 1)[1], "Task gates", "merge review", "fixes", "fix review",
+                          "goal.py migration-proofs", "--name full_gate", "--name e2e", "`goal.py done`", "`goal.py packet`")
+        self.assertIn("fix, fix review, then the gate again", flat(CLOSE))
+        self.assert_order(flat(architecture).split("**The close**", 1)[1], "merge review", "fix review", "migration",
+                          "`full_gate`", "`e2e`", "`goal.py done`")
+        self.assert_order(flat(REPO / "docs" / "runbooks" / "factory.md").split("## First launch and updates", 1)[1],
+                          "merge review", "fix review", "migration proofs", "full_gate", "e2e")
+        self.assert_order(flat(REPO / "docs" / "runbooks" / "codex.md").split("The `fix` stage", 1)[1],
+                          "merge review's fixes", "migration proofs", "`full_gate`", "`e2e`")
+        self.assert_order(re.search(r"!\[([^]]*)\]\(\.github/images/milestone-flow\.svg\)", flat(REPO / "README.md")).group(1),
+                          "merge review", "fix", "fix review", "full and end-to-end", "completion")
+        svg = ElementTree.parse(REPO / ".github" / "images" / "milestone-flow.svg").getroot()
+        name = "{http://www.w3.org/2000/svg}"
+        for text in (svg.find(f"{name}desc").text, " ".join("".join(t.itertext()) for t in svg.iter(f"{name}text"))):
+            self.assert_order(text.lower(), "merge review", "fix", "fix review", "full", "goal.py done")
+
+    def test_the_fix_review_rule_is_stated_everywhere(self):
+        # S-16, AC2: the pages describe the rule goal.py enforces, and both reviewer files take the fix stage.
+        docs = REPO / "docs"
+        row8 = re.search(r"^8\. (`\.runs.*?)(?=\n\n)", ENTRY.read_text(encoding="utf-8"), re.M | re.S).group(1)
+        for words in ("HEAD's content", "ticks, Decisions", "Parked", "fix review", "PASS"):
+            self.assertIn(words, " ".join(row8.split()))
+        self.assertIn("- **fix**,", flat(ENTRY).split("## Review", 1)[1])
+        for path in (CLOSE, docs / "architecture" / "methodology.md", docs / "runbooks" / "codex.md"):
+            with self.subTest(file=path.name):
+                for words in ("fix", "one verdict per content", "ticks, Decisions"):
+                    self.assertIn(words, flat(path))
+        self.assertIn("one review per stage except `fix`", flat(ROLES))
+        for path in (REVIEWER, REVIEWER.with_suffix(".toml")):
+            with self.subTest(file=path.name):
+                for words in ("At stage `fix`", "each fix, its effect, any loosened test", "whether each earlier finding is closed",
+                              "<design|plan|merge|fix>"):
+                    self.assertIn(words, flat(path))
+        for path in (REVIEWER, REVIEWER.with_suffix(".toml"), docs / "architecture" / "personas.md"):
+            with self.subTest(evidence=path.name):
+                self.assertIn("recorded task gates are the evidence, since no milestone receipt exists yet", flat(path))
+
+    def test_fix_review_findings_preserve_sealed_verdict(self):
+        # S-16 R5: ticking a finding in a fix review would break its hash and lose its verdict and its count.
+        rule = sentence(CLOSE, "Never edit a fix review")
+        for words in ("fix", "commit", "review again"):
+            self.assertIn(words, rule)
+        self.assertIn("Never edit a fix review", flat(REPO / "docs" / "runbooks" / "codex.md"))
+
+    def test_a_changed_candidate_needs_a_fix_review_only_for_changed_content(self):
+        # S-16 R9: the fix stage refuses a candidate changed only in ticks, Decisions or Parked.
+        rule = sentence(REPO / "docs" / "runbooks" / "factory.md", "Every changed candidate")
+        self.assertIn("a fix review when its content changed beyond ticks, Decisions and Parked", rule)
+
+    def test_two_blocks_park_the_task(self):
+        # S-16, AC5: like the three-round stop rule, two blocked fix reviews end in one founder decision.
+        for path in (ENTRY, CLOSE, REPO / "docs" / "architecture" / "methodology.md"):
+            with self.subTest(file=path.name):
+                rule = sentence(path, "two BLOCK verdicts on one merge review")
+                self.assertRegex(rule, r"\bparks? the task\b")
+        self.assertIn("one founder decision: split, re-scope or drop", sentence(CLOSE, "two BLOCK verdicts"))
 
     def test_close_composes_the_full_gate_from_modules_and_states_the_retry(self):
         text = flat(CLOSE)

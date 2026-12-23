@@ -62,8 +62,10 @@ runs**. Run it in the background where the harness limits command time, and insp
 seems stuck. The timeline's timing is illustrative.
 
 When a milestone's full gate already runs its end-to-end suite, one receipt serves both. Work that
-is not converging is parked with one founder decision. Every dispatched role runs a pinned model at
-a stated effort, listed in the [role guide](install/skills/execution-methodology/references/roles.md).
+is not converging is parked with one founder decision. The independent merge review comes before the
+full gate, and any code change after it needs a short follow-up review before the milestone is done.
+Every dispatched role runs a pinned model at a stated effort, listed in the
+[role guide](install/skills/execution-methodology/references/roles.md).
 Whether these save time is not yet measured; the weekly comparison tracks it.
 
 Use the private report to review heavy-slot waits and possible repeat checks. Audit linked
@@ -100,7 +102,7 @@ before the founder approves the goal with a Git tag.
 The **chief** is your main session in each repository. Independent builders work in parallel
 once their dependencies are committed. The chief integrates one change at a time.
 
-![The chief assigns approved work to separate Git worktrees, integrates changes, records full and end-to-end checks, then obtains independent review before checking completion.](.github/images/milestone-flow.svg)
+![The chief assigns approved work to separate Git worktrees, integrates changes and obtains an independent merge review, then fixes and a fix review, then full and end-to-end checks before checking completion.](.github/images/milestone-flow.svg)
 
 <details>
 <summary>Who can change code, and what evidence is required?</summary>
@@ -109,11 +111,11 @@ once their dependencies are committed. The chief integrates one change at a time
 |---|---|---|
 | Scout | Find relevant files, patterns and tests | Read-only |
 | Builder | Implement a ready task in its own worktree | Stay within the task's files and stage the change |
-| Chief | Integrate, test, commit and collect receipts | Record full and end-to-end results for the exact tree, plus required migration proofs |
-| Reviewer | Check the diff against the approved criteria | Read-only review by the other vendor |
+| Chief | Integrate, test, commit and collect receipts | After review, record full and end-to-end results for the exact tree, plus required migration proofs |
+| Reviewer | Check the milestone diff, then every later change, against the approved criteria | Read-only review by the other vendor |
 
-Resolve blocking findings before closing the milestone. A fix changes the Git tree and
-requires fresh test results.
+The merge review comes before the full gate. Any content changed after it, fixes of its findings
+included, needs a passing fix review and fresh test results before the milestone is done.
 
 </details>
 

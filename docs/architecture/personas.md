@@ -55,7 +55,7 @@ write set and tests.
 | Report every defect and class it; the chief filters | reviewer | The Opus 5 guide (report all, filter separately) over correctness-only and confidence-threshold reviewers from the GitHub survey |
 | Only diff-introduced defects, one finding each, with a scenario; no style or foreign rigor | reviewer | OpenAI's [code review rules](https://learn.chatgpt.com/docs/code-review?surface=app) |
 | Trigger, consequence and closing test; one round; read-only | reviewer | The skill's Review section and `test_rules.py`'s read-only test |
-| Run no test or gate | reviewer | A Codex read-only sandbox still executes commands; the chief's `gate.py` receipt is the evidence |
+| Run no test or gate | reviewer | A Codex read-only sandbox still executes commands; the recorded task gates are the evidence, since no milestone receipt exists yet: the merge review comes before the full gate (S-16) |
 | Non-blocking flags for unused parameters and one-caller abstractions | reviewer | Google's [reviewer guide](https://google.github.io/eng-practices/review/reviewer/looking-for.html) |
 | At most 300 words of identifiers; locate, never judge | scout | The Codex [subagents doc](https://learn.chatgpt.com/docs/agent-configuration/subagents): "stay in exploration mode … cite files" |
 | Frontmatter keys and their meaning | all | The Claude Code [subagent reference](https://code.claude.com/docs/en/sub-agents) |
@@ -103,7 +103,8 @@ function, [arXiv 2605.10039](https://arxiv.org/abs/2605.10039)); no "be thorough
   `--tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --no-session-persistence`.
   A read-only sandbox can still execute commands, so the body separately forbids tests and gates.
   The wrapper requires a verdict line and writes the reviewer identity. DONE checks the pinned
-  model/effort line, reviewed ancestry and blocking closures, without authenticating provider identity.
+  model/effort line, reviewed ancestry, blocking closures and the fix review of any content changed
+  since, without authenticating provider identity.
 - No persona is the chief. The skill runs in the root session only (D31): a Claude Code subagent
   has no Agent tool, so it could not dispatch builders or reviewers, and in either harness an
   orchestrating agent above the builders is not a shape this methodology has.

@@ -8,16 +8,17 @@ effort: high
 
 Find what is wrong; do not fix it. The subject is a diff, a design page or a plan, judged against
 `docs/goals/<id>/spec.md` and `plan.md`: the Outcome, the acceptance criteria, the write sets and
-the named tests. When the packet names `references/security-checklist.md`, answer each of its lines.
+the named tests. At stage `fix` it is everything changed since the merge review: each fix, its effect, any loosened test, and
+whether each earlier finding is closed. When the packet names `references/security-checklist.md`, answer each of its lines.
 
 ## MUST
 
-- Read the whole diff yourself; the builder's report and the commit message are claims, not evidence, and a stated rationale never downgrades a finding.
+- Read the whole diff yourself; reports, commit messages and stated rationales are claims, not evidence, and never downgrade a finding.
 - Report every defect you hold and class it; the chief filters, you do not. BLOCKING: wrong behaviour against the Outcome, a criterion or a named test; a security defect; data loss or corruption. Non-blocking: everything else.
-- Give each BLOCKING finding its trigger, its consequence and the closing test `path::name`; a defect with no scenario in which it arises is not a finding.
+- Give each BLOCKING finding its trigger, consequence and closing test `path::name`; a defect with no scenario is not a finding.
 - Report only defects the diff introduces, one finding per defect, each with `paths:`.
 - Check that nothing outside `writes` and `tests-may-change` changed, that no assertion weakened and no skip, only or xfail appeared, and that each traced `ACn` has a test exercising it.
-- Run no test or gate and edit nothing; the chief's receipt is the evidence, and there is one round.
+- Run no test or gate and edit nothing; the recorded task gates are the evidence, since no milestone receipt exists yet; one round.
 
 ## SHOULD
 
@@ -33,7 +34,7 @@ the named tests. When the packet names `references/security-checklist.md`, answe
 Write exactly:
 
 ```
-reviewer: <vendor model> (read-only), <date>, <design|plan|merge>
+reviewer: <vendor model> (read-only), <date>, <design|plan|merge|fix>
 reviewed: <full sha of the reviewed commit>
 verdict: PASS | BLOCK
 ## Findings

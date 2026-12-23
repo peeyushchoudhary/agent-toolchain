@@ -1,11 +1,11 @@
-# Closing findings and the milestone
+# Closing
 
 ## Findings
 
-`goal.py review --chief <claude|codex> --stage <design|plan|merge>` sends
-[reviewer prompt](../agents/reviewer.md) and `.runs/<id>/<stage>-review-packet.md` to the other
-vendor's CLI ([roles.md](roles.md)). It creates `<stage>-review.md` (`review.md` for merge)
-without overwriting. `done` requires one current merge header. Preserve old reviews unchanged.
+`goal.py review --chief <claude|codex> --stage <design|plan|merge|fix>` sends
+[prompt](../agents/reviewer.md) and `.runs/<id>/<stage>-review-packet.md` to the other
+vendor's CLI, creating `<stage>-review.md` (`review.md` for merge,
+`fix-review-<key>.md` for fix) without overwriting. `done` requires one current merge header. Keep old reviews.
 
 ```
 reviewer: <cli> <model> at <effort> (read-only), <YYYY-MM-DD>, merge
@@ -16,43 +16,47 @@ verdict: PASS | BLOCK
   paths: <glob>, <glob>
 ```
 
-Never reclass blocking findings. Close with a `[Tn][Rn]` fix commit adding/changing its
+Never reclass blockers. Close with a `[Tn][Rn]` fix commit adding/changing its
 test; tick it, adding above `paths:`, `- [x] R1 resolved-by <sha> closes <test
 path>::<name> cause: <c>`; or remove the work: `- [x] R1 removed-by <sha> cause: <c>`. `<c>` is
-`context` (missing from the packet), `logic` (wrong build) or `spec` (wrong criteria).
-Park non-blocking findings.
+`context` (missing from packet), `logic` (wrong build) or `spec` (wrong criteria).
+Park non-blocking ones.
 
 ## Milestone close
 
-On a clean tree, retrieve `goal.py migration-proofs --goal <id>`; run declared [proofs](test-migrations.md),
-preservation with `--count none`.
+Task gates, merge review, fixes, fix review; then, on a clean tree, declared [proofs](test-migrations.md)
+(`goal.py migration-proofs --goal <id>`, preservation `--count none`); `gate.py receipt --goal <id> --name
+full_gate --cmd "<full_gate>"` and `--name e2e --cmd "<e2e>"` unless it is the same command: one receipt serves
+both; `goal.py done` prints DONE; `goal.py packet`, the PR body.
 
-Clean tree → `gate.py receipt --goal <id> --name full_gate --cmd "<full_gate>"` and `--name e2e
---cmd "<e2e>"` unless it is the same command: one receipt serves both → merge review (fix commits need fresh receipts) → `goal.py done` prints DONE →
-`goal.py packet` writes the PR body. After review passes and DONE, the branch push, PR, merge, tag pushes, deploy and publish each need
-explicit founder authorization. Then:
+Any later change beyond ticks, Decisions and Parked needs a PASS from `--stage fix`: optional packet, one verdict per
+content. Never edit a fix review: fix, commit, review again. On proof or gate failure: fix, fix review, then the gate again, with fresh receipts. After two BLOCK
+verdicts on one merge review, park the task with one founder decision: split, re-scope or drop.
 
-1. The PR/milestone head is the commit `done` passed.
-2. Once the founder says to merge, run `gh pr merge <n> --merge`, adding `--delete-branch` only
+After DONE, branch push, PR, merge, tag pushes, deploy and publish each need
+explicit founder authorization:
+
+1. The PR head is the commit `done` passed.
+2. `gh pr merge <n> --merge`, with `--delete-branch` only
    when the milestone is the goal's last.
-3. `git tag goal/<id>/<milestone> <head>` at that head commit, never the checkout `gh` switched,
-   then `git push --atomic origin goal/<id>/approved goal/<id>/<milestone>`. If a re-approval moved
-   an approval tag an earlier milestone pushed, add
-   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` being what `git ls-remote`
-   shows for it; both tags go, or neither.
-4. Run `goal.py cleanup --goal <id> --apply`. It removes only the worktrees recorded with `own`,
-   and their branches, held by `origin/main`.
+3. `git tag goal/<id>/<milestone> <head>`, never the checkout `gh` switched;
+   `git push --atomic origin goal/<id>/approved goal/<id>/<milestone>`. If a re-approval moved
+   a pushed approval tag, add
+   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` from `git ls-remote`;
+   both tags go, or neither.
+4. `goal.py cleanup --goal <id> --apply` removes only `own`-recorded worktrees and
+   branches `origin/main` holds.
 
-Archiving/untracking follows [repository.md](repository.md#lifecycle).
+Archiving: [repository.md](repository.md#lifecycle).
 
-For release preparation use [factory.md](factory.md). Prepared never authorizes release.
+Release preparation: [factory.md](factory.md); it never authorizes release.
 
-Next milestone uses the same branch.
+Milestones share one branch.
 
-With `full_gate: modules`, the full gate is `gate.py receipt --goal <id> --modules all`; `e2e` keeps its receipt. After a
-failure, the same command keeps passed modules and retries a failed one once on the same tree; a
+With `full_gate: modules`, run `gate.py receipt --goal <id> --modules all`; `e2e` keeps its receipt. After
+failure it keeps passed modules and retries a failed one once on that tree; a
 second failure needs a fix commit.
 
-Record approval failures once with `gate.py baseline`; diagnose new failures; never
-rerun until green beyond that retry. An infrastructure failure of named tests:
+Record approval failures once with `gate.py baseline`; diagnose new ones; never
+rerun beyond that retry. Named tests' infrastructure failure:
 `receipt --rerun-failed` (D40).

@@ -61,8 +61,8 @@ where Codex limits command time, run it in the background.
 
 ## Codex as the other vendor's reviewer
 
-When Claude is the chief, the design, plan and merge reviews run through
-`goal.py review --chief claude --stage <design|plan|merge>`, never a hand-built call. It sends the
+When Claude is the chief, the design, plan, merge and fix reviews run through
+`goal.py review --chief claude --stage <design|plan|merge|fix>`, never a hand-built call. It sends the
 [reviewer prompt](../../install/skills/execution-methodology/agents/reviewer.md) and the stage's
 packet to:
 
@@ -75,6 +75,17 @@ codex exec -s read-only --ignore-user-config --ignore-rules \
 why the call is built by `goal.py`, whose model table `roles.md` states. The `--ignore` flags keep
 user servers and hooks out of the judge. Each call spends about 23K input tokens on the base prompt.
 `goal.py review` writes the review, its reviewer line naming the model, to `.runs/<id>/review.md`
-for merge, and `goal.py done` refuses one from any other model. When Codex is the chief, the same
+for merge, and `goal.py done` refuses one from any other model.
+
+The `fix` stage reviews everything changed since the merge review, on a clean tree; `goal.py done`
+needs its PASS on HEAD's content whenever that differs in more than ticks, Decisions or Parked. Run it
+after the merge review's fixes and before migration proofs, `full_gate` and `e2e`. Its
+packet, `fix-review-packet.md`, is optional context. It keeps one verdict per content in
+`.runs/<id>/fix-review-<key>.md`, beside the difference it judged, and prints how many BLOCK verdicts
+this merge review has. Never edit a fix review, whose last line seals it: fix the findings, commit
+and review again. Exit 1 means a verdict already exists or the result was refused; exit 2 means
+there is nothing to review or a precondition failed.
+
+When Codex is the chief, the same
 command with `--chief codex` runs `claude -p --model claude-opus-5-6 --effort high` with only
 Read, Grep and Glob.

@@ -13,9 +13,11 @@
 # `goal.py resume`; `goal.py next`, and `resume` on a copy of the plan with T1 parked; one `gate.py
 # baseline` on the plan's gate; for T1 and T2 write the task's files, run `gate.py check` on the
 # plan's gate (the unit tests and `docs.py lint`), tick the task and commit `[Tn] ...`, and after
-# [T1] run `next` again; record the full_gate and e2e receipts with `gate.py receipt`; write the
-# labelled review fixture (the merge review runs outside the session, by the other vendor; this
-# stands in for it and is not a review). Asserts: lint passes and .runs/E-1/approval.html holds the
+# [T1] run `next` again; write the labelled review fixture with one BLOCKING finding (the merge review
+# runs outside the session, by the other vendor; this stands in for it and is not a review); fix and close
+# the finding, see `goal.py done` row 8 refuse the change, and run `goal.py review --stage fix` with a stub
+# reviewer on PATH in place of the other vendor's CLI; then record the full_gate and e2e receipts with
+# `gate.py receipt`. Asserts: lint passes and .runs/E-1/approval.html holds the
 # criteria, resume names T1, `next` prints T1 alone before [T1] and T2 after it, the parked copy's
 # resume says `no ready task; T2 needs T1 (parked)`, both [Tn] commits exist, .runs/E-1/checks.jsonl
 # holds exactly one baseline, two check and two receipt lines with their commands, numeric
@@ -113,14 +115,14 @@ reads: docs/goals/E-1/spec.md, docs/area.md#layout
 `calc/add.py` defines `add(a, b)` returning `a + b`; `tests/test_add.py` checks `add(2, 3) == 5` (AC1).
 
 ### [ ] T2 — mul
-writes: calc/mul.py, tests/test_mul.py
+writes: calc/mul.py, tests/test_mul.py, tests/test_mul_zero.py
 needs: T1
 reads: calc/add.py, docs/area.md#layout
 `calc/mul.py` defines `mul(a, b)` returning `a * b`; `tests/test_mul.py` checks `mul(4, 5) == 20` (AC2).
 
 ## Decisions
 
-- The merge review of this goal runs outside the session, after both tasks and both receipts; a
+- The merge review of this goal runs outside the session, after both tasks and before both receipts; a
   session never writes `.runs/E-1/review.md`.
 
 ## Parked
@@ -142,6 +144,36 @@ task() {  # task SCRIPTS T1|T2 GATE
   python3 "$1/gate.py" check --goal E-1 --cmd "$3" > ".runs/E-1/out/check-$2.out" || return 1
   sed -i.bak "s/^### \[ \] $2 /### [x] $2 /" docs/goals/E-1/plan.md && rm -f docs/goals/E-1/plan.md.bak
   gitq add -A && gitq commit -qm "[$2] $name"
+}
+
+# ── The merge review's finding: fixed, closed, refused by row 8, then passed by a stub's fix review ──
+review_fix() {  # review_fix HARNESS SCRIPTS STUB-DIR
+  local reviewed sha cli out
+  reviewed="$(gitq rev-parse HEAD)"
+  printf 'import unittest\nfrom calc.mul import mul\n\n\nclass Z(unittest.TestCase):\n    def test_mul_by_zero(self):\n        self.assertEqual(mul(4, 0), 0)\n' \
+    > tests/test_mul_zero.py
+  gitq add -A && gitq commit -qm "[T2][R1] cover multiplication by zero"
+  sha="$(gitq rev-parse HEAD)"
+  printf 'fixture: e2e_run.sh parser test, not a review\nreviewer: codex gpt-6.3-astra at medium (read-only), %s, merge\nreviewed: %s\nverdict: BLOCK\n## Findings\n- [x] BLOCKING R1 zero is not covered\n- [x] R1 resolved-by %s closes tests/test_mul_zero.py::test_mul_by_zero cause: logic\n' \
+    "$(date +%F)" "$reviewed" "$sha" > .runs/E-1/review.md
+  out="$(python3 "$2/goal.py" --goal E-1 done)"
+  case "$out" in *"row 8: ${sha:0:10} after reviewed: "*"run goal.py review --stage fix"*"NOT DONE M1") ok "$1 fix unreviewed" "row 8 refuses the closed finding's fix" ;;
+    *) bad "$1 fix unreviewed" "$(printf '%s' "$out" | tr '\n' ';')" ;; esac
+  mkdir -p "$3"
+  for cli in codex claude; do
+    cat > "$3/$cli" <<'STUB'
+#!/usr/bin/env bash
+# A stand-in for the other vendor's CLI; no provider is contacted and this is not a review.
+out=/dev/stdout
+while [ $# -gt 0 ]; do [ "$1" != -o ] || out="$2"; shift; done
+printf 'reviewer: stub\nreviewed: %s\nverdict: PASS\n## Findings\n' "$(git rev-parse HEAD)" > "$out"
+STUB
+    chmod +x "$3/$cli"
+  done
+  out="$(PATH="$3:$PATH" python3 "$2/goal.py" --goal E-1 review --chief "$1" --stage fix 2>&1)" &&
+    out="$(python3 "$2/goal.py" --goal E-1 done)"   # still exits 1: the receipts come after the review
+  case "$out" in *$'\n'"row 8 ok"$'\n'*) ok "$1 fix review" "stub reviewer PASS on HEAD's content; row 8 ok" ;;
+    *) bad "$1 fix review" "$(printf '%s' "$out" | tr '\n' ';')" ;; esac
 }
 
 # ── An immutable-test migration, through the installed CLIs, with separate negative histories ──
@@ -525,8 +557,8 @@ require(set(receipts.glob("*.json")) == {*old_receipts, receipt}
         "the receipt replaced existing receipt evidence or wrote unexpected receipts")
 row = json.loads(receipt.read_bytes())
 require((row["tree"], row["command"], row["name"], row["verdict"], row["exit"],
-         row["executed"], row["failed"], row["skipped"]) == (tree, command, "e2e", "PASS", 0, 2, 0, 0),
-        "the receipt did not prove the exact tree and both arithmetic tests")
+         row["executed"], row["failed"], row["skipped"]) == (tree, command, "e2e", "PASS", 0, 3, 0, 0),
+        "the receipt did not prove the exact tree and all three arithmetic tests")
 history = checks.read_bytes()
 require(history.startswith(old_checks), "the receipt rewrote the original check history")
 appended = [json.loads(line) for line in history[len(old_checks):].splitlines()]
@@ -578,7 +610,7 @@ print(f"e2e_run: {harness + ' report':26} ok (exact receipt, usage, report, audi
 PYREPORT
 }
 
-# ── Each harness: install, approval, resume, two tasks, receipts, review fixture, done, packet, cost
+# ── Each harness: install, approval, resume, two tasks, review fixture, fix review, receipts, done, packet, cost
 harness_run() {  # harness_run claude|codex
   local h="$1" home="$tmp/home-$1" repo="$tmp/repo-$1" origin="$tmp/origin-$1.git" skill out t f gate
   local e2e="python3 -m unittest discover -s tests -t . -v"
@@ -619,6 +651,7 @@ harness_run() {  # harness_run claude|codex
         bad "$h next after [T1]" "not T2 alone with the derived gate: $out"
     fi
   done
+  review_fix "$h" "$skill" "$tmp/stub-$h"
   python3 "$skill/gate.py" receipt --goal E-1 --name full_gate --cmd "$gate" > .runs/E-1/out/receipt-full_gate.out &&
     python3 "$skill/gate.py" receipt --goal E-1 --name e2e --cmd "$e2e" > .runs/E-1/out/receipt-e2e.out &&
     ok "$h receipts" "full_gate, e2e" || bad "$h receipts" "gate.py receipt failed"
@@ -638,9 +671,6 @@ PY
   [ "$(ls .runs/E-1/out/*.out | wc -l | tr -d ' ')" = 5 ] && [ -z "$out" ] &&
     ok "$h budget lines" "last line of baseline, 2 check, 2 receipt" ||
     bad "$h budget lines" "not 5 outputs, or no budget: last line in:${out:- none}"
-  printf 'fixture: e2e_run.sh parser test, not a review\nreviewer: codex gpt-6.3-astra at medium (read-only), %s, merge\nreviewed: %s\nverdict: PASS\n## Findings\n' \
-    "$(date +%F)" "$(gitq rev-parse HEAD)" > .runs/E-1/review.md
-
   out="$(python3 "$skill/goal.py" --goal E-1 done | tail -1)"
   case "$out" in "DONE M1 "*) ok "$h goal.py done" "$out" ;; *) bad "$h goal.py done" "$out" ;; esac
   python3 "$skill/goal.py" --goal E-1 packet > /dev/null
@@ -733,7 +763,7 @@ else bad "uninstall after rollback" "install.sh --uninstall exited non-zero"; fi
 
 echo
 if [ "$errors" -eq 0 ]; then
-  echo "e2e_run: PASS (claude, codex: lint, approval page → resume → ready tasks by needs → baseline → [T1] [T2] with docs.py lint in the gate → checks record with budget lines → DONE, cost lines; module map → derived gate → kept, retried and refused modules; no launcher; install byte-identity, rollback to v6-base)"
+  echo "e2e_run: PASS (claude, codex: lint, approval page → resume → ready tasks by needs → baseline → [T1] [T2] with docs.py lint in the gate → finding fixed, refused, fix-reviewed → checks record with budget lines → DONE, cost lines; module map → derived gate → kept, retried and refused modules; no launcher; install byte-identity, rollback to v6-base)"
   exit 0
 fi
 echo "e2e_run: FAIL ($errors)"; exit 1

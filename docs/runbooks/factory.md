@@ -175,8 +175,9 @@ Never unlink or replace the lock file while it is in use.
 
 ## First launch and updates
 
-Complete the existing close checks, including full_gate, e2e, declared migration proofs and the
-pinned merge review. Then assess the exact committed candidate from its checkout.
+Complete the existing close checks in order: the pinned merge review, its fixes and their fix review,
+then declared migration proofs, full_gate and e2e. A failure there is fixed, fix-reviewed and only
+then run again. Then assess the exact committed candidate from its checkout.
 
 ```bash
 git rev-parse HEAD 'HEAD^{tree}'
@@ -217,7 +218,8 @@ Exit 1 is incomplete, exit 2 is usage or unreadable state, and exit 0 is prepare
 All parked goal tasks, including earlier milestones, prevent preparation. `authorized` is always
 false. Prepared means documentary completeness only. A human verifies candidate identity,
 evidence, deployment conditions and release authority independently. Every changed candidate
-needs matching records and required receipts again.
+needs matching records and required receipts again, and a fix review when its content changed beyond
+ticks, Decisions and Parked.
 
 ## Smoke checks and observation
 
@@ -256,6 +258,17 @@ compared over the next ten Claude builds against the
 and rounds per task. If more than two of the ten need a second round because the work was wrong or
 incomplete, the Claude builder returns to `high`. The harnesses' tasks differ, so compare each with
 its own December figures, never with the other. Claim no saving before each set is measured.
+
+The review order
+([D47](../decisions/decisions.md#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16))
+is compared over the next five closed goals that use it, against the
+[review and gate minutes](../product/measurements.md#2026-12-23--review-and-gate-minutes-s-16): fix
+reviews per goal and their minutes, and passing full gates replaced after review, whose target is
+zero. Count the fix reviews from the goal's `.runs/<id>/fix-review-<key>.md` files and the replaced
+gates from its `checks.jsonl`: each passing `full_gate` at close on a tree other than the one DONE
+passed on. The log names neither cause nor purpose, so each counts, a step 8 sample included; a goal that
+ran samples states their number beside the count. No command records a review's minutes, so note them privately when it runs; a missing note is
+unknown. Claim no saving before the five are measured.
 
 From a selected checkout, review its goal's private rolling report. The default window is seven
 days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML

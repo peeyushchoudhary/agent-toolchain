@@ -4,12 +4,14 @@
 The plan is --plan, else docs/goals/<--goal>/plan.md, else the one plan whose last milestone is not
 tagged goal/<id>/<Mn>. `cost` sums the harness transcripts' tokens; it records, never enforces.
 `own` records a goal's linked worktree; `cleanup` removes recorded worktrees and branches origin/main holds.
-`review` runs the other vendor's read-only reviewer with REVIEWERS' exact model and effort.
+`review` runs the other vendor's read-only reviewer with REVIEWERS' exact model and effort; its `fix` stage
+reviews what changed since the merge review and keeps one verdict per content, which `done` row 8 needs.
 Exit codes: 0 ok or done, 1 finding or not done, 2 usage or internal error.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -56,7 +58,8 @@ JUNIT_PACKAGES = ("org.junit.jupiter.api.", "org.junit.jupiter.params.", "org.ju
 # The other vendor's reviewer, keyed by the chief's harness: (CLI, exact model ID, effort). roles.md
 # states the same; `review` passes these to the CLI, and `done` accepts a review.md only from one.
 REVIEWERS = {"claude": ("codex", "gpt-6.3-astra", "medium"), "codex": ("claude", "claude-opus-5-6", "high")}
-REVIEW_STAGES = ("design", "plan", "merge")
+REVIEW_STAGES = ("design", "plan", "merge", "fix")
+OPEN_BLOCKING_RE = re.compile(r"^\s*- \[ \] BLOCKING\b", re.M)
 RUNTIME_PIN = "docs/agents/execution/runtime.json"
 MIGRATE_NOTICE = (f"this project still carries the v5.1 runtime pin ({RUNTIME_PIN}); "
                   "migrate it first, following docs/runbooks/migrate-v5.md")
@@ -278,6 +281,31 @@ def blob_at(root, rev, path):
     except (OSError, UnicodeError) as exc:
         raise migrations.MigrationError(f"{path!r}: unavailable Git blob ({exc})") from None
 
+def content_key(root, plan_rel, reviewed, commit):
+    """The name of commit's content under the merge review of `reviewed`: every path, mode and blob, with
+    plan.md read without tick marks and Decisions/Parked bodies. Lines end where parse_plan ends them."""
+    listing, plan = git_try(root, "ls-tree", "-r", "-z", "--full-tree", commit), blob_at(root, commit, plan_rel)
+    if listing.returncode:
+        raise RuntimeError(f"git ls-tree {commit}: {listing.stderr.decode(errors='replace').strip()}")
+    records = listing.stdout
+    if plan:
+        lines = plan[1].decode(errors="surrogateescape").splitlines(keepends=True)
+        stripped = [l.strip() for l in lines]
+        body = 2 + stripped[1:].index("---") if stripped[:1] == ["---"] and "---" in stripped[1:] else 0
+        out, section = lines[:body], ""  # the frontmatter counts whole: no section starts inside it
+        for line in lines[body:]:
+            if line.startswith("## "):
+                section = line[3:].strip().split(" (")[0].strip()  # the section's name, as parse_plan reads it
+            elif section in ("Decisions", "Parked"):
+                continue
+            tick = section == "Tasks" and TASK_RE.match(line)  # a task's heading, nowhere else
+            out.append(line[:tick.start(1)] + " " + line[tick.end(1):] if tick else line)
+        digest = hashlib.sha256("".join(out).encode(errors="surrogateescape")).hexdigest().encode()
+        name = b"\t" + os.fsencode(plan_rel)
+        records = b"\0".join(r[:r.rindex(b" ", 0, -len(name)) + 1] + digest + name if r.partition(b"\t")[2] == name[1:]
+                             else r for r in records.split(b"\0"))
+    return hashlib.sha256(reviewed.encode() + b"\0" + records).hexdigest()[:16]
+
 def migration_entries(ctx, rev=None):
     """The fixed declaration at rev (working tree by default), bound to the approved or HEAD baseline."""
     rel = (Path(ctx.plan_rel).parent / "test-migrations.json").as_posix()
@@ -490,12 +518,6 @@ def spec_lint(ctx):
 def plan_only(ctx, subject, ch, plan_same) -> bool:
     """Row 3's plan-only commit: subject '<id>:', only plan.md changed, its frozen view unchanged."""
     return subject.startswith(f"{ctx.goal}:") and plan_same and all(p == ctx.plan_rel for _s, p in ch)
-
-def commit_plan_only(ctx, c):
-    parent = git(ctx.root, "rev-parse", "-q", "--verify", f"{c}^1", check=False)
-    same = frozen_view(file_at(ctx.root, parent, ctx.plan_rel) if parent else "") == \
-        frozen_view(file_at(ctx.root, c, ctx.plan_rel))
-    return plan_only(ctx, git(ctx.root, "log", "-1", "--format=%s", c), changes(ctx.root, parent, c), same)
 
 def map_shrinks(old: str | None, new: str | None, files: list[str]) -> list[str]:
     """What the map `new` takes from the checks that the map `old` ran; a maintained map may only
@@ -743,23 +765,71 @@ def reviewer_identity(chief):
     cli, model, effort = REVIEWERS[chief]
     return f"{cli} {model} at {effort}"
 
+def pinned_reviewer(text, stage):
+    """Whether text has exactly one reviewer: line, naming a REVIEWERS identity and the stage."""
+    headers = re.findall(r"^[ \t]*reviewer:.*$", text, re.M)
+    who = len(headers) == 1 and re.fullmatch(rf"reviewer: (.+) \(read-only\), \d{{4}}-\d\d-\d\d, {stage}", headers[0])
+    return bool(who) and who[1] in [reviewer_identity(chief) for chief in REVIEWERS]
+
+def merge_reviewed(ctx, text):
+    """The full sha of review.md's reviewed: commit when that is HEAD or its ancestor, else None."""
+    m = re.search(r"^reviewed:\s*(\S+)", text, re.M)
+    if not m or not rev_ok(ctx.root, m.group(1)) or git_try(
+            ctx.root, "merge-base", "--is-ancestor", m.group(1), "HEAD").returncode:
+        return None
+    return git(ctx.root, "rev-parse", f"{m.group(1)}^{{commit}}")
+
+def fix_verdict(ctx, reviewed, key, data):
+    """(PASS or BLOCK, None) when data is a valid fix review of the content `key` under the merge review of
+    `reviewed`, else (None, why not). Row 8, `review` and `packet` all judge a fix review here."""
+    body, _, seal = data.rpartition(b"sha256: ")
+    if not body.endswith(b"\n") or seal != hashlib.sha256(body).hexdigest().encode() + b"\n":
+        return None, "its last line is not the hash of the rest"
+    text = body.decode(errors="replace")
+    ranges, ends, verdicts = (re.findall(rf"^{name}:[ \t]*(.*?)[ \t]*$", text, re.M)
+                              for name in ("range", "reviewed", "verdict"))
+    if not pinned_reviewer(text, "fix"):
+        return None, "expected exactly one pinned fix reviewer"
+    start, _, end = ranges[0].partition("..") if len(ranges) == 1 else ("", "", "")
+    if start != reviewed or not end or end != git(
+            ctx.root, "rev-parse", "-q", "--verify", f"{end}^{{commit}}", check=False):
+        return None, "expected exactly one range: from the merge review's commit to a commit"
+    if ends != [end]:
+        return None, "expected exactly one reviewed:, the range's end"
+    if content_key(ctx.root, ctx.plan_rel, reviewed, end) != key:
+        return None, "it reviewed other content"
+    if verdicts != ["BLOCK" if OPEN_BLOCKING_RE.search(text) else "PASS"]:
+        return None, "expected exactly one verdict:, BLOCK when a BLOCKING line is open and else PASS"
+    return verdicts[0], None
+
+def fix_review(ctx, reviewed, path):
+    """fix_verdict of the file at path, or (None, None) when there is none; ValueError when it cannot be read."""
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return None, None
+    except OSError as exc:  # it may hold a verdict, so it is neither damaged nor replaceable
+        raise ValueError(f"{path.name} cannot be read ({exc.strerror}); restore it") from None
+    return fix_verdict(ctx, reviewed, path.stem.removeprefix("fix-review-"), data)
+
+def fix_reviews(ctx, reviewed):
+    """[(path, verdict)] for every valid fix review of the merge review of `reviewed`."""
+    paths = sorted(p for p in ctx.runs.glob("fix-review-*.md") if re.fullmatch(r"fix-review-[0-9a-f]{16}", p.stem))
+    return [(p, verdict) for p in paths if (verdict := fix_review(ctx, reviewed, p)[0])]
+
 def review_findings(ctx):
     path = ctx.runs / "review.md"
     if not path.is_file():
         return [f"no {path.relative_to(ctx.root)}"]
     text, out = path.read_text(), []
-    m = re.search(r"^reviewed:\s*(\S+)", text, re.M)
-    if not m or not rev_ok(ctx.root, m.group(1)) or subprocess.run(
-            ["git", "merge-base", "--is-ancestor", m.group(1), "HEAD"], cwd=ctx.root).returncode:
+    reviewed = merge_reviewed(ctx, text)
+    if not reviewed:
         return ["review.md has no reviewed: <sha> that is HEAD or its ancestor"]
-    reviewed = git(ctx.root, "rev-parse", f"{m.group(1)}^{{commit}}")
-    headers = re.findall(r"^[ \t]*reviewer:.*$", text, re.M)
-    pins = [reviewer_identity(chief) for chief in REVIEWERS]
-    who = re.fullmatch(r"reviewer: (.+) \(read-only\), \d{4}-\d\d-\d\d, merge", headers[0]) if len(headers) == 1 else None
-    if not who or who[1] not in pins:
+    if not pinned_reviewer(text, "merge"):
+        pins = [reviewer_identity(chief) for chief in REVIEWERS]
         out.append("review.md expected exactly one merge reviewer: " + " or ".join(pins) + "; run goal.py review")
-    out += ["an open - [ ] BLOCKING finding"] if re.search(r"^\s*- \[ \] BLOCKING\b", text, re.M) else []
-    closed = {}  # commit sha -> finding id, for every closure that holds
+    out += ["an open - [ ] BLOCKING finding"] if OPEN_BLOCKING_RE.search(text) else []
+    closed = set()  # the finding of every closure that holds
     lines = text.splitlines()
     for k, line in enumerate(lines):
         f = re.match(r"^\s*- \[x\] (R\d+) (resolved|removed)-by (\S+)(?: closes (\S+?)::(\S+))?", line)
@@ -772,7 +842,11 @@ def review_findings(ctx):
             continue
         if full == reviewed or any(subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=ctx.root)
                                    .returncode for a, b in ((reviewed, full), (full, "HEAD"))):
-            out.append(f"{rid}: {sha} is not a fix made after reviewed: {m.group(1)}")
+            out.append(f"{rid}: {sha} is not a fix made after reviewed: {reviewed}")
+            continue
+        named = re.search(r"\[T\d+\]\[(R\d+)\]", git(ctx.root, "log", "-1", "--format=%s", full))
+        if not named or named.group(1) != rid:
+            out.append(f"{rid}: {sha}'s subject does not name [Tn][{rid}]")
             continue
         ch = changes(ctx.root, git(ctx.root, "rev-parse", "-q", "--verify", f"{full}^1", check=False), full)
         if kind == "resolved":
@@ -793,15 +867,22 @@ def review_findings(ctx):
             if not listed or not all(hits[p] and all(removes(s, q) for s, q in hits[p]) for p in listed):
                 out.append(f"{rid}: {sha} does not remove or change the finding's paths")
                 continue
-        closed[full] = rid
+        closed.add(rid)
     for rid in re.findall(r"^\s*- \[x\] BLOCKING (R\d+)\b", text, re.M):
-        if rid not in closed.values():
+        if rid not in closed:
             out.append(f"{rid}: checked BLOCKING without a resolved-by or removed-by closure that holds")
-    for c in git(ctx.root, "rev-list", "--reverse", f"{m.group(1)}..HEAD").split():
-        subject = git(ctx.root, "log", "-1", "--format=%s", c)
-        fix = re.search(r"\[T\d+\]\[(R\d+)\]", subject)
-        if (not fix or closed.get(c) != fix.group(1)) and not commit_plan_only(ctx, c):
-            out.append(f"{c[:10]} after reviewed: is neither a fix commit named by a closed finding nor plan-only")
+    head = git(ctx.root, "rev-parse", "HEAD")
+    key, read = (content_key(ctx.root, ctx.plan_rel, reviewed, c) for c in (head, reviewed))
+    path = ctx.runs / f"fix-review-{key}.md"
+    try:
+        verdict, why = ("PASS", None) if key == read else fix_review(ctx, reviewed, path)
+    except ValueError as exc:
+        return [*out, f"{head[:10]} after reviewed: {exc}"]
+    if verdict != "PASS":
+        out.append(f"{head[:10]} after reviewed: " + (
+            f"{path.name} says BLOCK; fix its findings, commit, then run goal.py review --stage fix" if verdict else
+            f"{path.name} is not valid ({why}); run goal.py review --stage fix" if why else
+            "holds content the merge review did not read; run goal.py review --stage fix"))
     return out
 
 def module_gaps(ctx, tree):
@@ -1270,6 +1351,10 @@ def cmd_packet(ctx, a):
     review = ctx.runs / "review.md"
     found = [l.strip() for l in (review.read_text().splitlines() if review.is_file() else [])
              if re.match(r"^\s*- \[[ x]\] ", l)]
+    reviewed = merge_reviewed(ctx, review.read_text()) if review.is_file() else None
+    fixes = [line for path, verdict in (fix_reviews(ctx, reviewed) if reviewed else [])
+             for line in (f"{path.name}: {verdict}", *(l.strip() for l in path.read_text(errors="replace").splitlines()
+                                                       if re.match(r"^\s*- \[[ x]\] ", l)))]
     out = [f"{ctx.goal}: {'DONE' if not any(rows.values()) else 'NOT DONE'} {mid} on tree {tree}", "",
            "Outcome:", *[l for l in plan["sections"].get("Outcome", []) if l.strip()], "",
            f"Diff {approved}..HEAD:", stat, "", "Done:",
@@ -1279,6 +1364,7 @@ def cmd_packet(ctx, a):
            "Test migrations:", *migration_lines(ctx, tree), "",
            "Review findings:", *(found or ["none"]),
            cause_counts(review.read_text() if review.is_file() else ""), "",
+           "Fix reviews:", *(fixes or ["none"]), "",
            "Decisions:", *plan["decisions"], "", "Parked:", *(plan["parked"] or ["none"]), "",
            "Reads:", *([f"{t['id']} reads: {', '.join(t['reads'])}" for t in plan["tasks"].values() if t["reads"]]
                        or ["none"]), "",
@@ -1521,18 +1607,104 @@ def review_argv(chief, prompt, root, out):
             "--permission-mode", "dontAsk", "--strict-mcp-config", "--no-session-persistence",
             "--output-format", "text", prompt]
 
+def fix_question(ctx):
+    """(reviewed, head, key): what a fix review judges now; ValueError when there is nothing to judge."""
+    review = ctx.runs / "review.md"
+    text = review.read_text() if review.is_file() else ""
+    reviewed = merge_reviewed(ctx, text)
+    if not reviewed:
+        raise ValueError("the fix stage needs a merge review.md whose reviewed: is HEAD or its ancestor")
+    if not pinned_reviewer(text, "merge"):
+        raise ValueError("review.md lacks its one pinned merge reviewer; the fix stage follows a merge review from goal.py review")
+    head = git(ctx.root, "rev-parse", "HEAD")
+    if any(not l[3:].startswith(".runs/") for l in
+           git(ctx.root, "status", "--porcelain", "--untracked-files=all").splitlines()):
+        raise ValueError("uncommitted changes; the fix stage reviews commits")
+    key, read = (content_key(ctx.root, ctx.plan_rel, reviewed, c) for c in (head, reviewed))
+    if key == read:
+        raise ValueError("nothing to review: HEAD holds the content the merge review read")
+    return reviewed, head, key
+
+def fix_prompt(ctx, reviewed, head, out, context):
+    """Write the whole difference beside the review and name it, and what came before it, by path."""
+    diff, tmp = out.with_suffix(".diff"), out.with_suffix(f".{os.getpid()}.diff")
+    with open(tmp, "wb") as fh:  # the options after --full-index keep local Git settings from hiding a change
+        subprocess.run(["git", "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
+                        "--ignore-submodules=none", reviewed, head], cwd=ctx.root, stdout=fh).check_returncode()
+    os.replace(tmp, diff)
+    commits = out.with_suffix(".commits")  # a path, like the diff: a long history cannot stop the call
+    tmp.write_text(git(ctx.root, "log", "--format=%h %s", f"{reviewed}..{head}") + "\n", encoding="utf-8")
+    os.replace(tmp, commits)
+    touches = ctx.plan["meta"].get("touches") or []
+    checklist = out.with_suffix(".checklist.md")  # a copy inside the checkout, which every reviewer may read
+    if any(t in touches for t in ("data", "auth", "external")):
+        shutil.copyfile(Path(__file__).resolve().parent.parent / "references" / "security-checklist.md", tmp)
+        os.replace(tmp, checklist)  # whole, as the diff and the commits are: a reader never sees a partial copy
+    return "\n".join([
+        f"Stage: fix. Review everything that changed since the merge review, {reviewed}..{head}.", "",
+        "Read each of these in full:", f"- the difference: {diff}", f"- its commits: {commits}", f"- the merge review: {ctx.runs / 'review.md'}",
+        *(f"- an earlier fix review ({verdict}): {path}" for path, verdict in fix_reviews(ctx, reviewed)),
+        *([f"- the security checklist; answer each of its lines: {checklist}"]
+          if any(t in touches for t in ("data", "auth", "external")) else []), "",
+        f"End the reviewer: line with `fix` and write exactly `reviewed: {head}`.",
+        *(["", "Context from the chief, which does not change what is reviewed:", "", context] if context else [])])
+
+def fix_report(ctx, reviewed, out, kept):
+    """Print the verdict `out` holds and this merge review's blocks; exit 1 when it was there before this call."""
+    verdict = fix_review(ctx, reviewed, out)[0]
+    if kept:
+        print(f"review: {out.name} already says {verdict} on this content; it stays", file=sys.stderr)
+    else:
+        print(f"review: {verdict} in {out.relative_to(ctx.root)}")
+    print(f"review: {[v for _p, v in fix_reviews(ctx, reviewed)].count('BLOCK')} BLOCK on this merge review")
+    return int(kept)
+
+def publish_fix_review(ctx, reviewed, head, key, out, text):
+    """Seal text and put it at `out`, unless it is not valid, HEAD moved or a valid verdict is there first."""
+    import fcntl  # POSIX only, like gate.py's lock
+    body = (text.rstrip("\n") + "\n").encode()
+    data = body + f"sha256: {hashlib.sha256(body).hexdigest()}\n".encode()
+    with open(ctx.runs / "fix-review.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        moved = git(ctx.root, "rev-parse", "HEAD") != head
+        why = "HEAD moved during the review" if moved else fix_verdict(ctx, reviewed, key, data)[1]
+        if why:
+            print(f"review: result refused: {why}", file=sys.stderr)
+            return 1
+        verdict, damaged = fix_review(ctx, reviewed, out)
+        if not verdict:
+            tmp = out.with_name(f"{out.name}.{os.getpid()}.tmp")
+            tmp.write_bytes(data)
+            if damaged:
+                n = 1
+                while (aside := out.with_name(f"{out.name}.damaged-{n}")).exists():
+                    n += 1
+                out.rename(aside)
+            os.replace(tmp, out)
+        return fix_report(ctx, reviewed, out, kept=bool(verdict))
+
 def cmd_review(ctx, a):
     identity = reviewer_identity(a.chief)
+    fix = a.stage == "fix"
     packet = Path(a.packet) if a.packet else ctx.runs / f"{a.stage}-review-packet.md"
     out = ctx.runs / ("review.md" if a.stage == "merge" else f"{a.stage}-review.md")
-    raw, log = ctx.runs / f"{a.stage}-review.raw.md", ctx.runs / f"{a.stage}-review.log"
-    if not packet.is_file():
+    name = f"{a.stage}-review"
+    if fix:  # one file per content; raw output and log are this process's own
+        reviewed, head, key = fix_question(ctx)
+        out = ctx.runs / f"fix-review-{key}.md"
+        name = f"{out.stem}.{os.getpid()}"
+    raw, log = ctx.runs / f"{name}.raw.md", ctx.runs / f"{name}.log"
+    if not packet.is_file() and (a.packet or not fix):
         raise ValueError(f"no review packet {packet}")
-    if out.exists():
+    if fix and fix_review(ctx, reviewed, out)[0]:
+        return fix_report(ctx, reviewed, out, kept=True)
+    if not fix and out.exists():
         print(f"{out.relative_to(ctx.root)} exists; move it aside before a new review", file=sys.stderr)
         return 1
     reviewer = (Path(__file__).resolve().parent.parent / "agents" / "reviewer.md").read_text(encoding="utf-8")
-    prompt = reviewer.split("---\n", 2)[2].lstrip("\n") + "\n" + packet.read_text(encoding="utf-8")
+    asked = packet.read_text(encoding="utf-8") if packet.is_file() else ""
+    asked = fix_prompt(ctx, reviewed, head, out, asked) if fix else asked
+    prompt = reviewer.split("---\n", 2)[2].lstrip("\n") + "\n" + asked
     argv = review_argv(a.chief, prompt, ctx.root, raw)
     print(f"review: {identity}, read-only; {argv[0]} output in {log.relative_to(ctx.root)}")
     raw.unlink(missing_ok=True)
@@ -1554,6 +1726,10 @@ def cmd_review(ctx, a):
         return 1
     if not count:
         text = f"{line}\n{text}"
+    if fix:
+        span = f"range: {reviewed}..{head}"
+        text = text if span in text.splitlines() else text.replace(line, f"{line}\n{span}", 1)
+        return publish_fix_review(ctx, reviewed, head, key, out, text)
     out.write_text(text, encoding="utf-8")
     verdict = re.search(r"^verdict: (\w+)", text, re.M).group(1)
     print(f"review: {verdict} in {out.relative_to(ctx.root)}")
@@ -1577,7 +1753,7 @@ def main(argv=None):
         if name == "review":
             p.add_argument("--chief", required=True, choices=sorted(REVIEWERS), help="this session's harness")
             p.add_argument("--stage", required=True, choices=REVIEW_STAGES)
-            p.add_argument("--packet", help="default .runs/<id>/<stage>-review-packet.md")
+            p.add_argument("--packet", help="default .runs/<id>/<stage>-review-packet.md, optional for fix")
         if name == "cost":
             p.add_argument("--json", action="store_true", help="emit repository usage as JSON")
             p.add_argument("--since", help="git ref whose commit time starts the sum (default goal/<id>/approved)")

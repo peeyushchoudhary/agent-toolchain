@@ -5,6 +5,7 @@ goal/F-9/approved, and plants one way a run could fake progress; the matching do
 """
 from __future__ import annotations
 
+import fcntl
 import html
 import json
 import os
@@ -14,12 +15,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fixtures.goal_fixture import DESIGN, E2E, FULL, GOAL, SPEC, V71_FILES, Repo, env, plan_text  # noqa: E402
+from fixtures.goal_fixture import DESIGN, E2E, FULL, GOAL, SPEC, V71_FILES, Repo, env, plan_text, seal  # noqa: E402
 
 sys.path.insert(0, str(GOAL.parent))
 import goal  # noqa: E402
@@ -1384,7 +1386,10 @@ class ReviewRowTest(RepoCase):
 
     def test_a_non_fix_commit_after_reviewed_is_named(self):
         sha = self.fix("src/b/w.py", "W = 1\n", "[T2] more beta")
-        self.assertRow(8, f"{sha[:10]} after reviewed: is neither a fix commit")
+        self.assertRow(8, f"{sha[:10]} after reviewed: holds content the merge review did not read; "
+                          "run goal.py review --stage fix")
+        self.repo.fix_review()
+        self.assertRowOk(8)
 
     def test_row8_accepts_plan_only_commit_after_review(self):
         self.repo.edit(PLAN, "- 2026-01-01: fixture decision.\n", "- 2026-01-01: fixture decision.\n- reviewed.\n")
@@ -1393,7 +1398,9 @@ class ReviewRowTest(RepoCase):
         self.repo.edit(PLAN, "- reviewed.\n", "- reviewed.\n- again.\n")
         self.repo.write("docs/design.md", "# design, edited\n")
         sha = self.repo.commit("F-9: a decision and a design edit")
-        self.assertRow(8, f"{sha[:10]} after reviewed: is neither a fix commit named by a closed finding nor plan-only")
+        self.assertRow(8, f"{sha[:10]} after reviewed: holds content the merge review did not read")
+        self.repo.fix_review()
+        self.assertRowOk(8)
 
     def test_checked_blocker_requires_closure(self):
         self.repo.review("- [x] BLOCKING R1 defect still present\n")
@@ -1403,6 +1410,7 @@ class ReviewRowTest(RepoCase):
         sha = self.fix("src/b/y.py", "B = 2\n", "[T2][R1] fix the beta value")
         self.repo.review(f"- [x] BLOCKING R1 defect fixed\n"
                          f"- [x] R1 resolved-by {sha} closes tests/test_b_value.py::test_beta_value\n", "HEAD~1")
+        self.repo.fix_review()
         self.assertRowOk(8)
 
     def test_a_fix_without_a_changed_closing_test_is_named(self):
@@ -1415,6 +1423,7 @@ class ReviewRowTest(RepoCase):
                         "    def test_beta_value(self):\n        self.assertTrue(True)\n")
         sha = self.fix("src/b/y.py", "B = 2\n", "[T2][R1] fix the beta value")
         self.repo.review(f"- [x] R1 resolved-by {sha} closes tests/test_b_value.py::test_beta_value\n", "HEAD~1")
+        self.repo.fix_review()
         self.assertRowOk(8)
 
     def test_closure_rejects_non_test_text(self):
@@ -1442,6 +1451,7 @@ class ReviewRowTest(RepoCase):
         for target in ("tests/test_e.js::exact", "tests/test_d.py::test_guard", "tests/test_d.py::Guard.test_guard",
                        "tests/test_d.py::Other::test_other"):
             self.repo.review(f"- [x] R1 resolved-by {sha} closes {target}\n", "HEAD~1")
+            self.repo.fix_review()
             self.assertRowOk(8)
 
     def test_closure_accepts_an_annotated_junit_method(self):
@@ -1486,6 +1496,7 @@ class ReviewRowTest(RepoCase):
         sha = self.fix("src/b/y.py", "B = 2\n", "[T2][R1] fix with JUnit tests")
         for name in accepted:
             self.repo.review(f"- [x] R1 resolved-by {sha} closes tests/junit/{name}::m\n", "HEAD~1")
+            self.repo.fix_review()
             self.assertRowOk(8)
         for target in [f"tests/junit/{n}::m" for n in refused] + ["tests/junit/Plain.java::Outer.m",
                                                                    "tests/junit/Plain.java::Outer::m"]:
@@ -1502,6 +1513,7 @@ class ReviewRowTest(RepoCase):
         sha = self.fix("src/b/y.py", "B = 2\n", "[T2][R1] fix with JUnit tests")
         for name in accepted:
             self.repo.review(f"- [x] R1 resolved-by {sha} closes tests/junit/{name}::m\n", "HEAD~1")
+            self.repo.fix_review()
             self.assertRowOk(8)
         for name in refused:
             self.repo.review(f"- [x] R1 resolved-by {sha} closes tests/junit/{name}::m\n", "HEAD~1")
@@ -1587,12 +1599,14 @@ class ReviewRowTest(RepoCase):
         fix = self.fix("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n", "[T2][R1] fix after the review")
         self.repo.review(f"- [x] BLOCKING R1 defect\n- [x] R1 resolved-by {fix} closes tests/test_a.py::test_value\n",
                          "HEAD~1")
+        self.repo.fix_review()
         self.assertRowOk(8)
 
     def test_removed_by_passes_when_the_paths_are_deleted(self):
         self.repo.git("rm", "-q", "src/b/y.py")
         sha = self.repo.commit("[T2][R1] remove the beta file")
         self.repo.review(f"- [x] R1 removed-by {sha[:8]}\n  paths: src/b/y.py\n", "HEAD~1")
+        self.repo.fix_review()
         self.assertRowOk(8)
         self.repo.review(f"- [x] R1 removed-by {sha[:8]}\n  paths: src/a/x.py\n", "HEAD~1")
         self.assertRow(8, "does not remove or change")
@@ -1604,6 +1618,7 @@ class ReviewRowTest(RepoCase):
         self.repo.git("reset", "-q", "--hard", "HEAD~1")
         sha = self.fix("src/b/y.py", "", "[T2][R1] remove the defective line")
         self.repo.review(f"- [x] R1 removed-by {sha[:8]}\n  paths: src/b/*.py\n", "HEAD~1")
+        self.repo.fix_review()
         self.assertRowOk(8)
 
     def test_an_open_blocking_finding_is_named(self):
@@ -1671,13 +1686,15 @@ class ReviewRowTest(RepoCase):
 
 
 FAKE_REVIEWER = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, subprocess, sys
 with open(os.environ["FAKE_ARGV"], "w") as fh:
     json.dump({"argv": sys.argv, "stdin_tty": sys.stdin.isatty(), "stdin": sys.stdin.read()}, fh)
-text = "reviewer: some model (read-only), today, merge\\nreviewed: abc\\n"
+subprocess.run(os.environ.get("FAKE_DURING", ":"), shell=True, check=True)
+text = "reviewer: some model (read-only), today, merge\\nreviewed: " + os.environ.get("FAKE_REVIEWED", "abc") + "\\n"
 if os.environ.get("FAKE_DUPLICATE"):
     text += "reviewer: another model\\n"
-text += "" if os.environ.get("FAKE_NO_VERDICT") else "verdict: PASS\\n## Findings\\n"
+text += "" if os.environ.get("FAKE_NO_VERDICT") else os.environ.get(
+    "FAKE_BODY", "verdict: PASS\\n## Findings\\n")
 text = "```\\n" + text + "```\\n" if os.environ.get("FAKE_FENCE") else text
 if os.path.basename(sys.argv[0]) == "codex":
     open(sys.argv[sys.argv.index("-o") + 1], "w").write(text)
@@ -1687,7 +1704,8 @@ else:
 '''
 
 
-class ReviewCommandTest(RepoCase):
+class ReviewerCase(RepoCase):
+    """Stub codex and claude CLIs ahead of the real ones on PATH."""
     def setUp(self):
         super().setUp()
         self.bin = Path(tempfile.mkdtemp())
@@ -1696,7 +1714,6 @@ class ReviewCommandTest(RepoCase):
             (self.bin / cli).write_text(FAKE_REVIEWER)
             (self.bin / cli).chmod(0o755)
         self.argv = self.bin / "argv.json"
-        self.repo.write(".runs/F-9/merge-review-packet.md", "Review the milestone diff.\n")
 
     def review(self, *args, **extra):
         return self.repo.goal("review", *args, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
@@ -1704,6 +1721,12 @@ class ReviewCommandTest(RepoCase):
 
     def called(self):
         return json.loads(self.argv.read_text())
+
+
+class ReviewCommandTest(ReviewerCase):
+    def setUp(self):
+        super().setUp()
+        self.repo.write(".runs/F-9/merge-review-packet.md", "Review the milestone diff.\n")
 
     def test_a_claude_chief_runs_codex_gpt_6_3_astra_at_medium_read_only(self):
         res = self.review("--chief", "claude", "--stage", "merge")
@@ -1770,6 +1793,463 @@ class ReviewCommandTest(RepoCase):
         self.assertIn("exists; move it aside", res.stderr)
         self.assertEqual(self.repo.read(".runs/F-9/review.md"), "closures\n")
         self.assertFalse(self.argv.exists(), "no reviewer ran")
+
+
+BLOCKED = "verdict: BLOCK\n## Findings\n- [ ] BLOCKING R1 the beta value is wrong\n  paths: src/b/y.py\n"
+DIFFERS = "holds content the merge review did not read; run goal.py review --stage fix"
+
+
+class FixReviewTest(ReviewerCase):
+    """Row 8 judges the content that merges: it is what the merge review read, or a fix review passed it."""
+    def setUp(self):
+        super().setUp()
+        self.repo.close()
+
+    def row8(self):
+        return goal.review_findings(goal.Ctx(self.repo.dir, self.repo.dir / PLAN))
+
+    def fix_stage(self, **extra):
+        extra.setdefault("FAKE_REVIEWED", self.repo.git("rev-parse", "HEAD"))
+        return self.review("--chief", "claude", "--stage", "fix", **extra)
+
+    def key_path(self):
+        return self.repo.path(f".runs/F-9/fix-review-{self.repo.fix_key()}.md")
+
+    def change(self, value="2"):
+        return self.fix("src/b/y.py", f"B = {value}\n", "[T2] more beta")
+
+    def test_changed_content_needs_a_passing_fix_review(self):
+        plan, base = self.repo.path(PLAN), self.repo.git("rev-parse", "HEAD")
+
+        def in_plan(old, new):
+            return lambda: self.repo.edit(PLAN, old, new)
+        refused = {
+            "[T2][R1] fix the finding": lambda: self.repo.write("src/b/y.py", "B = 2\n"),
+            "[T2] fix the gate failure": lambda: self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n"),
+            "F-9: record a decision": lambda: self.repo.write("src/b/z.py", "Z = 1\n"),
+            "F-9: widen writes": in_plan("writes: src/c/**", "writes: src/c/**, src/d/**"),
+            "F-9: duplicate field": in_plan("writes: src/c/**\n", "writes: src/c/**\nwrites: src/c/**\n"),
+            "F-9: file mode": lambda: plan.chmod(0o755),
+        }
+        for subject, edit in refused.items():
+            with self.subTest(subject):
+                edit()
+                sha = self.repo.commit(subject)
+                self.assertRow(8, f"{sha[:10]} after reviewed: {DIFFERS}")
+                rel = self.repo.fix_review("- [ ] BLOCKING R1 still wrong\n", "BLOCK")
+                self.assertRow(8, f"{rel.rsplit('/', 1)[1]} says BLOCK")
+                self.repo.fix_review()
+                self.assertRowOk(8)
+                self.repo.git("reset", "-q", "--hard", base)
+        for edit in (lambda: self.repo.tick("T3"), in_plan("fixture decision.\n", "fixture decision.\n- another.\n"),
+                     lambda: self.repo.write(PLAN, self.repo.read(PLAN) + "\n- T3 waits for the founder.\n")):
+            edit()
+            self.repo.commit("a name that says nothing")
+            self.assertRowOk(8)
+        in_plan("- another.\n", "- another.\f## Tasks\n")()  # parse_plan ends a line at a form feed too
+        self.repo.commit("F-9: a section inside a decision")
+        self.assertRow(8, DIFFERS)
+
+    def test_a_merge_cannot_hide_unreviewed_content(self):
+        base = self.repo.git("rev-parse", "HEAD")
+        self.repo.git("checkout", "-q", "-b", "side")
+        side = self.fix("src/b/side.py", "S = 1\n", "[T2] unreviewed")
+        self.repo.git("checkout", "-q", "main")
+        main = self.change()
+        self.repo.fix_review()
+        self.assertRowOk(8)
+        for left, right in ((main, side), (side, main)):
+            for tree, reviewed in ((self.repo.tree(main), True), (self.repo.tree(side), False), (self.repo.tree(base), True)):
+                sha = self.repo.git("commit-tree", tree, "-p", left, "-p", right, "-m", "F-9: merge")
+                self.repo.git("reset", "-q", "--hard", sha)
+                with self.subTest(first_parent=left, reviewed=reviewed):
+                    self.assertEqual(self.row8(), [] if reviewed else [f"{sha[:10]} after reviewed: {DIFFERS}"])
+        self.repo.git("reset", "-q", "--hard", main)
+        self.repo.git("merge", "-q", "--no-edit", "side")
+        self.assertRow(8, DIFFERS)
+
+    def test_gate_history_does_not_change_the_rule(self):
+        log = self.repo.path(".runs/F-9/checks.jsonl")
+        sha = self.change()
+        histories = [None, "", "not json\n", *(json.dumps(
+            {"label": "receipt", "command": FULL, "tree": self.repo.tree(), "verdict": v}) + "\n" for v in ("PASS", "FAIL"))]
+        for reviewed in (False, True):
+            if reviewed:
+                self.repo.fix_review()
+            for text in histories:
+                log.unlink(missing_ok=True)
+                if text is not None:
+                    log.write_text(text)
+                with self.subTest(reviewed=reviewed, history=text):
+                    self.assertEqual(self.row8(), [] if reviewed else [f"{sha[:10]} after reviewed: {DIFFERS}"])
+
+    def test_one_verdict_per_content(self):
+        def refused(verdict):
+            path = self.key_path()
+            before = path.read_bytes()
+            self.argv.unlink(missing_ok=True)
+            res = self.fix_stage(FAKE_BODY=BLOCKED if verdict == "PASS" else "verdict: PASS\n")
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertIn(f"{path.name} already says {verdict}", res.stderr)
+            self.assertFalse(self.argv.exists(), "no reviewer ran")
+            self.assertEqual(path.read_bytes(), before)
+        first = self.change()
+        self.assertEqual(self.fix_stage(FAKE_BODY=BLOCKED).returncode, 0)
+        refused("BLOCK")
+        self.repo.commit("[T2] empty")
+        refused("BLOCK")
+        self.repo.tick("T3")
+        self.repo.commit("[T3] gamma")
+        refused("BLOCK")
+        self.assertRow(8, "says BLOCK")
+        self.change("3")
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        refused("PASS")
+        self.assertRowOk(8)
+        passed = self.key_path()
+        self.change("2")
+        refused("BLOCK")
+        self.assertRow(8, "says BLOCK")
+        self.change("3")
+        self.assertRowOk(8)
+        self.repo.review("No findings.\n", first)
+        self.assertRow(8, DIFFERS)
+        self.key_path().write_bytes(passed.read_bytes())
+        self.assertRow(8, f"{self.key_path().name} is not valid")
+
+    def test_a_damaged_review_neither_counts_nor_blocks_a_retry(self):
+        self.change("3")
+        other = self.repo.path(self.repo.fix_review()).read_bytes()
+        end = self.change()
+        path = self.repo.path(self.repo.fix_review("- [ ] R2 a nit\n"))
+        good, reviewed = path.read_text(), self.repo.reviewed()
+        body = good[:good.index("sha256: ")]
+
+        def forged(old, new):
+            self.assertIn(old, body)
+            return seal(body.replace(old, new, 1)).encode()
+        lines = good.splitlines(keepends=True)
+        damaged = {f"cut at line {n}": "".join(lines[:n]).encode() for n in range(len(lines))}
+        damaged |= {
+            "no final newline": good[:-1].encode(),
+            "edited": good.replace("a nit", "a hit").encode(),
+            "appended": good.encode() + b"- [ ] BLOCKING R3 late\n",
+            "not text": b"\xff\xfe" + good.encode(),
+            "wrong model": forged("gpt-6.3-astra", "gpt-6-astra"),
+            "wrong stage": forged(", fix\n", ", merge\n"),
+            "two reviewers": forged("range: ", "reviewer: another\nrange: "),
+            "range from elsewhere": forged(f"range: {reviewed}", f"range: {end}"),
+            "range to elsewhere": forged(f"..{end}", f"..{reviewed}"),
+            "range and reviewed: elsewhere": seal(body.replace(end, reviewed)).encode(),
+            "no such commit": seal(body.replace(end, "0" * 40)).encode(),
+            "wrong reviewed:": forged(f"reviewed: {end}", f"reviewed: {reviewed}"),
+            "two verdicts": forged("verdict: PASS\n", "verdict: PASS\nverdict: BLOCK\n"),
+            "copied from other content": other,
+            "PASS with an open BLOCKING line": forged("- [ ] R2", "- [ ] BLOCKING R2"),
+            "BLOCK without one": forged("verdict: PASS", "verdict: BLOCK"),
+        }
+        self.assertEqual(self.row8(), [])
+        for name, data in damaged.items():
+            with self.subTest(name):
+                path.write_bytes(data)
+                why = self.row8()
+                self.assertEqual(len(why), 1, why)
+                self.assertRegex(why[0], rf"after reviewed: {path.name} is not valid \(.+\); run goal.py review --stage fix$")
+        aside = lambda: sorted(p.name for p in path.parent.glob("*.damaged-*"))  # noqa: E731
+        for extra in ({"FAKE_NO_VERDICT": "1"}, {"FAKE_DURING": "exit 3"}, {"FAKE_DUPLICATE": "1"}, {"FAKE_REVIEWED": reviewed},
+                      {"FAKE_BODY": BLOCKED.replace("BLOCK\n", "PASS\n")}):
+            with self.subTest(extra):
+                self.assertEqual(self.fix_stage(**extra).returncode, 1)
+                self.assertEqual((path.read_bytes(), aside()), (data, []), "a refused result publishes nothing")
+        for n, name in enumerate(("cut at line 3", "copied from other content"), 1):
+            path.write_bytes(damaged[name])
+            res = self.fix_stage()
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertEqual(aside(), [f"{path.name}.damaged-{k}" for k in range(1, n + 1)])
+            self.assertEqual(path.with_name(f"{path.name}.damaged-{n}").read_bytes(), damaged[name])
+            self.assertRowOk(8)
+
+    def wait_for(self, ready):
+        end = time.monotonic() + 30
+        while not ready():
+            self.assertLess(time.monotonic(), end, "timed out")
+            time.sleep(0.02)
+
+    def start_review(self, during):
+        """A PASS review of HEAD in the background, whose reviewer runs `during` before it answers."""
+        proc = subprocess.Popen(
+            [sys.executable, str(GOAL), "review", "--chief", "claude", "--stage", "fix"], cwd=self.repo.dir,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env=env(PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", FAKE_ARGV=str(self.bin / "slow.json"),
+                    FAKE_REVIEWED=self.repo.git("rev-parse", "HEAD"), FAKE_DURING=during))
+        self.addCleanup(lambda: proc.poll() is None and (proc.kill(), proc.communicate()))
+        return proc
+
+    def test_concurrent_reviews_keep_the_first_verdict(self):
+        for damaged in (False, True):
+            with self.subTest(damaged=damaged):
+                self.change("damaged" if damaged else "2")
+                path, started, release = self.key_path(), self.bin / "started", self.bin / "release"
+                [p.unlink(missing_ok=True) for p in (started, release)]
+                if damaged:
+                    path.write_text("reviewer: cut off\n")
+                late = self.start_review(f"touch {started}; while [ ! -e {release} ]; do sleep 0.02; done")
+                self.wait_for(started.exists)
+                res = self.fix_stage(FAKE_BODY=BLOCKED)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                first = path.read_bytes()
+                release.touch()
+                _out, err = late.communicate(timeout=60)
+                self.assertEqual(late.returncode, 1, err)
+                self.assertIn(f"{path.name} already says BLOCK", err)
+                self.assertEqual(path.read_bytes(), first)
+                self.assertEqual(len(list(path.parent.glob(f"{path.name}.damaged-*"))), int(damaged))
+                self.assertRow(8, "says BLOCK")
+        # The look and the rename are one step: a call that finds the lock held looks again once it has it.
+        self.change("locked")
+        path, answered = self.key_path(), self.bin / "answered"
+        with open(self.repo.path(".runs/F-9/fix-review.lock"), "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            late = self.start_review(f"touch {answered}")
+            self.wait_for(answered.exists)
+            time.sleep(1)
+            self.assertIsNone(late.poll(), "the call published without the lock")
+            self.assertFalse(path.exists())
+            self.repo.fix_review("- [ ] BLOCKING R1 wrong\n", "BLOCK")
+            first = path.read_bytes()
+        self.assertEqual((late.communicate(timeout=60) and late.returncode, path.read_bytes()), (1, first))
+
+    def test_the_reviewer_gets_the_whole_difference_by_path(self):
+        self.repo.edit(PLAN, "touches: [none]", "touches: [auth]")
+        self.repo.path("asset.bin").write_bytes(bytes(range(256)) * 8)
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        reviewed = self.repo.reviewed()
+        self.change("0")
+        earlier = self.repo.path(self.repo.fix_review("- [ ] BLOCKING R1 wrong\n", "BLOCK"))
+        self.repo.path("asset.bin").write_bytes(bytes(range(255, -1, -1)) * 8)
+        self.repo.write("src/b/big.py", "".join(f"V{n} = 'a line of the large change'\n" for n in range(60_000)))
+        self.repo.write(".gitattributes", "src/b/*.py diff=hide\n")
+        for key, value in (("diff.hide.textconv", "true"), ("diff.external", "true"), ("color.ui", "always")):
+            self.repo.git("config", key, value)
+        head = self.change()
+        self.repo.write(".runs/F-9/fix-review-packet.md", f"range: {head}..{head}\nThe chief's context.\n")
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        path = self.key_path()
+        diff = path.with_suffix(".diff")
+        self.assertGreater(diff.stat().st_size, 2_000_000)
+        copy = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
+        for args in (["clone", "-q", str(self.repo.dir), "."], ["checkout", "-q", reviewed],
+                     ["apply", "--index", str(diff)]):
+            subprocess.run(["git", *args], cwd=copy, env=env(), check=True, capture_output=True)
+        tree = subprocess.run(["git", "write-tree"], cwd=copy, env=env(), check=True, capture_output=True, text=True)
+        self.assertEqual(tree.stdout.strip(), self.repo.tree(), "the diff rebuilds HEAD, binary bytes included")
+        prompt = self.called()["argv"][-1]
+        self.assertLess(len(prompt), 20_000)
+        for text in (str(diff), str(self.repo.path(".runs/F-9/review.md")), str(earlier),
+                     str(path.with_suffix(".checklist.md")), f"{reviewed}..{head}",
+                     str(path.with_suffix(".commits")), "The chief's context."):
+            self.assertIn(text, prompt)
+        self.assertRegex(path.with_suffix(".commits").read_text(), rf"(?m)^{head[:7]}\w* \[T2\] more beta$")
+        self.assertIn(f"\nrange: {reviewed}..{head}\n", path.read_text())
+        self.assertRowOk(8)
+        moved = self.change("4")
+        path = self.key_path()
+        res = self.fix_stage(FAKE_DURING="git -c user.name=F -c user.email=f@example.invalid commit -q --allow-empty -m moved")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("HEAD moved", res.stderr)
+        self.assertNotEqual(self.repo.git("rev-parse", "HEAD"), moved)
+        self.assertFalse(path.exists())
+
+    def test_the_fix_stage_needs_a_clean_tree_and_changed_content(self):
+        for setup, text in ((lambda: None, "nothing to review"),
+                            (lambda: self.repo.write("src/b/y.py", "B = 2\n"), "uncommitted"),
+                            (lambda: self.repo.path(".runs/F-9/review.md").unlink(), "review.md")):
+            setup()
+            with self.subTest(text):
+                res = self.fix_stage()
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn(text, res.stderr)
+                self.assertFalse(self.argv.exists(), "no reviewer ran")
+
+    def test_unreadable_valid_block_cannot_be_replaced(self):
+        self.change()
+        self.assertEqual(self.fix_stage(FAKE_BODY=BLOCKED).returncode, 0)
+        path = self.key_path()
+        before = path.read_bytes()
+        path.chmod(0)
+        self.addCleanup(path.chmod, 0o644)
+        self.argv.unlink(missing_ok=True)
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn(f"{path.name} cannot be read", res.stderr)
+        self.assertFalse(self.argv.exists(), "no reviewer ran")
+        self.assertRow(8, f"{path.name} cannot be read")
+        path.chmod(0o644)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(list(path.parent.glob("*.damaged-*")), [])
+        self.assertRow(8, "says BLOCK")
+
+    def test_large_commit_list_still_launches_fix_review(self):
+        self.repo.write("src/b/y.py", "B = 2\n")
+        self.repo.git("add", "-A")
+        message = self.bin / "message"
+        message.write_text("[T2] " + "x" * 3_000_000 + "\n")
+        self.repo.git("commit", "-q", "-F", str(message))
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        commits = self.key_path().with_suffix(".commits")
+        self.assertGreater(commits.stat().st_size, 3_000_000)
+        prompt = self.called()["argv"][-1]
+        self.assertLess(len(prompt), 20_000)
+        self.assertIn(str(commits), prompt)
+        self.assertRowOk(8)
+
+    def test_claude_fix_reviewer_can_read_installed_security_checklist(self):
+        self.repo.edit(PLAN, "touches: [none]", "touches: [data]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        head = self.change()
+        res = self.review("--chief", "codex", "--stage", "fix", FAKE_REVIEWED=head)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        called = self.called()
+        self.assertEqual(Path(called["argv"][0]).name, "claude")
+        copy = self.key_path().with_suffix(".checklist.md")
+        installed = GOAL.parents[1] / "references/security-checklist.md"
+        self.assertTrue(copy.is_relative_to(self.repo.dir), "inside the checkout, the only directory the reviewer may read")
+        self.assertEqual(copy.read_bytes(), installed.read_bytes())
+        self.assertIn(str(copy), called["argv"][-1])
+        self.assertNotIn(str(installed), called["argv"][-1])
+
+    def test_non_task_checkbox_change_requires_fix_review(self):
+        self.repo.edit(PLAN, "## Tasks\n", "## Notes\n\n### [ ] T1example\n### [ ] T1 — one\n\n## Tasks\n")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        for old, new in (("### [ ] T1example", "### [x] T1example"), ("### [ ] T1 — one", "### [x] T1 — one")):
+            with self.subTest(old):
+                self.repo.edit(PLAN, old, new)
+                self.repo.commit("F-9: a tick outside the tasks")
+                self.assertRow(8, DIFFERS)
+                self.repo.review("No findings.\n")
+
+    def test_fix_stage_requires_pinned_merge_review(self):
+        head = self.change()
+        for text in (f"reviewed: {self.repo.reviewed()}\n",
+                     f"reviewer: someone (read-only), 2026-01-01, merge\nreviewed: {self.repo.reviewed()}\nverdict: PASS\n"):
+            with self.subTest(text):
+                self.repo.write(".runs/F-9/review.md", text)
+                res = self.fix_stage()
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("pinned merge reviewer", res.stderr)
+                self.assertFalse(self.argv.exists(), "no reviewer ran")
+                self.assertEqual(list(self.repo.path(".runs/F-9").glob("fix-review-*")), [])
+        self.assertEqual(self.repo.git("rev-parse", "HEAD"), head)
+
+    def test_qualified_tasks_heading_exempts_task_ticks(self):
+        # Sections are named as parse_plan names them: `## Tasks (M1)` is Tasks, `## Parked (later)` is Parked.
+        for old, new in (("## Tasks\n", "## Tasks (M1)\n"), ("## Decisions\n", "## Decisions (dated)\n"), ("## Parked\n", "## Parked (later)\n")):
+            self.repo.edit(PLAN, old, new)
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        tick = re.search(r"(?m)^### \[x\] T1 .*$", self.repo.read(PLAN))[0]
+        for old, new, row in ((tick, tick.replace("[x]", "[!]"), None), ("## Decisions (dated)\n", "## Decisions (dated)\n- another.\n", None),
+                              ("## Parked (later)\n", "## Parked (later)\n- T1 waits.\n", None), (tick.replace("[x]", "[!]"), tick + " more", DIFFERS)):
+            with self.subTest(new):
+                self.repo.edit(PLAN, old, new)
+                self.repo.commit("F-9: a plan edit")
+                self.assertEqual(self.row8(), [] if row is None else [f"{self.repo.git('rev-parse', 'HEAD')[:10]} after reviewed: {row}"])
+
+    def test_concurrent_fix_reviews_preserve_complete_security_checklist(self):
+        # A second call's copy never truncates the file a first call's reviewer is reading: it is renamed into place whole.
+        self.repo.edit(PLAN, "touches: [none]", "touches: [auth]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.change()
+        ctx = goal.Ctx(self.repo.dir, self.repo.dir / PLAN)
+        reviewed, head, key = goal.fix_question(ctx)
+        out = ctx.runs / f"fix-review-{key}.md"
+        whole = (GOAL.parents[1] / "references/security-checklist.md").read_bytes()
+        goal.fix_prompt(ctx, reviewed, head, out, "")
+        checklist = out.with_suffix(".checklist.md")
+        self.assertEqual(checklist.read_bytes(), whole)
+        from unittest import mock
+        seen = []
+
+        def half_copied(src, dst):
+            Path(dst).write_bytes(whole[:10])
+            seen.append((Path(dst), checklist.read_bytes()))
+            Path(dst).write_bytes(whole)
+        with mock.patch.object(goal.shutil, "copyfile", half_copied), open(checklist, "rb") as first_reader:
+            goal.fix_prompt(ctx, reviewed, head, out, "")
+            self.assertEqual(first_reader.read(), whole)
+        self.assertEqual([(dst != checklist, data) for dst, data in seen], [(True, whole)])
+        self.assertEqual(checklist.read_bytes(), whole)
+        self.assertEqual(sorted(p.name for p in ctx.runs.glob("fix-review-*")),
+                         sorted(f"fix-review-{key}.{end}" for end in ("diff", "commits", "checklist.md")))
+
+    def test_frontmatter_is_never_exempt(self):
+        # A line that looks like a section heading inside the frontmatter starts no section, as in parse_plan.
+        self.repo.edit(PLAN, "touches: [none]", "## Parked\ntouches: [none]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        self.repo.edit(PLAN, "touches: [none]", "touches: [auth]")
+        self.repo.commit("F-9: a frontmatter edit")
+        self.assertRow(8, DIFFERS)
+
+    def test_a_closure_must_name_its_own_finding(self):
+        self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
+        sha = self.change()
+        self.repo.git("commit", "-q", "--amend", "-m", "[T2][R2] fix the other finding")
+        sha = self.repo.git("rev-parse", "HEAD")
+        for rid, ok in (("R1", False), ("R2", True)):
+            self.repo.review(f"- [x] BLOCKING {rid} defect\n- [x] {rid} resolved-by {sha} "
+                             "closes tests/test_a.py::test_value\n", "HEAD~1")
+            self.repo.fix_review()
+            if ok:
+                self.assertRowOk(8)
+            else:
+                self.assertRow(8, f"{rid}: {sha}'s subject does not name [Tn][{rid}]")
+
+    def test_blocks_are_counted_per_merge_review(self):
+        reviewed = self.repo.reviewed()
+        first = self.change("0")
+        self.repo.review("No findings.\n", first)
+        self.change("1")
+        self.assertIn("review: 1 BLOCK on this merge review\n", self.fix_stage(FAKE_BODY=BLOCKED).stdout)
+        self.repo.review("No findings.\n", reviewed)
+        for n, (value, body) in enumerate((("2", BLOCKED), ("3", BLOCKED), ("4", "verdict: PASS\n")), 1):
+            self.change(value)
+            res = self.fix_stage(FAKE_BODY=body)
+            self.assertIn(f"review: {min(n, 2)} BLOCK on this merge review\n", res.stdout, res.stderr)
+
+    def test_the_key_encoding_is_fixed(self):
+        self.repo.git("rm", "-rq", ".")
+        shutil.rmtree(self.repo.path(".runs"))
+        self.repo.write("tool.sh", "true\n")
+        self.repo.path("tool.sh").chmod(0o755)
+        self.repo.write(PLAN, "# plan\n\n## Tasks\n\n### [x] T1 — one\nwrites: a\n\n## Decisions\n\n- d\n\n## Parked\n\n- p\n")
+        self.repo.commit("a small tree")
+        self.assertEqual(goal.content_key(self.repo.dir, PLAN, "a" * 40, "HEAD"), "3febd954e8b8403a")
+
+    def test_the_packet_lists_fix_reviews(self):
+        self.change("0")
+        blocked = self.repo.fix_review("- [ ] BLOCKING R1 the beta value is wrong\n", "BLOCK")
+        self.change()
+        passed = self.repo.fix_review("- [ ] R2 a nit\n")
+        self.repo.write(f".runs/F-9/fix-review-{'0' * 16}.md", "reviewer: cut off\n- [ ] R9 damaged\n")
+        res = self.repo.goal("packet")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        body = self.repo.read(".runs/F-9/packet.md").split("Fix reviews:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(sorted(re.split(r"\n(?=fix-)", body)), sorted([
+            f"{blocked.rsplit('/', 1)[1]}: BLOCK\n- [ ] BLOCKING R1 the beta value is wrong",
+            f"{passed.rsplit('/', 1)[1]}: PASS\n- [ ] R2 a nit"]))
+
 
 
 def jsonl(path: Path, rows) -> None:

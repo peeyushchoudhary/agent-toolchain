@@ -1,5 +1,5 @@
 ---
-summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records private reporting and local worktree retirement; D45 replaces its queue with a waiting lock, and D46 sets every role's current model and effort.
+summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records private reporting and local worktree retirement; D45 replaces its queue with a waiting lock, D46 sets every role's current model and effort, and D47 puts the merge review before the full gate and reviews every later change.
 read-when: Making or citing a decision, or asking why the methodology is the way it is
 covers: []
 last-verified: 2026-12-23
@@ -41,7 +41,7 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | D26 | 2026-08-25 | The vendored check reads the installer's preserve list | removed |
 | D27 | 2026-10-06 | Approved completion and technical recovery | removed |
 | D28 | 2026-10-08 | Review closure ends in fixes, not in grants | archived, never merged |
-| [D29](#d29--simplified-goal-execution-methodology-v7-one-look-per-artifact-a-mechanical-gate-two-touchpoints) | 2026-10-09 | Simplified goal execution (methodology v7) | standing; pilot clause amended by D30, ended by D35 |
+| [D29](#d29--simplified-goal-execution-methodology-v7-one-look-per-artifact-a-mechanical-gate-two-touchpoints) | 2026-10-09 | Simplified goal execution (methodology v7) | standing; pilot clause amended by D30, ended by D35; its single review round amended by D47 for changes after the merge review |
 | [D30](#d30--methodology-v71-context-roles-and-planning-documents-s-2) | 2026-10-09 | Methodology v7.1: context, roles and planning documents (S-2) | standing |
 | [D31](#d31--the-skill-is-model-invocable-the-chief-is-the-root-session-never-a-subagent) | 2026-10-10 | The skill is model-invocable; the chief is the root session, never a subagent | standing |
 | [D32](#d32--methodology-v72-each-tasks-gate-chosen-at-planning-builders-dispatched-by-dependency-s-6) | 2026-10-13 | Methodology v7.2: each task's gate chosen at planning, builders dispatched by dependency (S-6) | standing |
@@ -59,6 +59,7 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | [D44](#d44--session-bound-checks-and-local-worktree-retirement) | 2026-12-13 | Session-bound checks and local worktree retirement | standing for usage, reporting and worktree retirement; its job queue and session tool superseded by D45 |
 | [D45](#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15) | 2026-12-23 | A waiting heavy lock, one shared receipt and a stop rule (S-15) | standing; supersedes D44's queue and session tool |
 | [D46](#d46--a-current-model-and-a-stated-effort-for-every-role-s-15) | 2026-12-23 | A current model and a stated effort for every role (S-15) | standing; amends D43's Claude pins |
+| [D47](#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16) | 2026-12-23 | The merge review before the full gate, and a review of every later change (S-16) | standing; amends D29's single review round |
 
 ---
 
@@ -779,3 +780,48 @@ which keeps a superseded pin alive ([design](../goals/S-15/design.md#why-these-m
 **Return rule:** the next ten Claude builds are compared with December on minutes, output tokens
 and rounds per task. If more than two need a second round because the work was wrong or
 incomplete, the Claude builder returns to `high`.
+
+## D47 — The merge review before the full gate, and a review of every later change (S-16)
+
+**Chose:**
+- **Order.** Task gates, the merge review, its fixes and their fix review come first; then migration
+  proofs, `full_gate` and `e2e`; then DONE. A proof or gate that fails after that is fixed,
+  fix-reviewed and only then run again. No full-gate sample starts once a milestone's last task is
+  committed.
+- **Rule.** `goal.py done` compares content, not commits: every path, mode and blob at HEAD against
+  the commit the merge review read, with the goal's `plan.md` read without its ticks and its
+  Decisions and Parked lines. When they differ, row 8 needs a valid fix review of exactly HEAD's
+  content that says PASS. Fixes of the merge review's own findings count as changes, and those
+  findings still need their closures. No gate history is read.
+- **Fix review.** `goal.py review --stage fix` names the whole difference by path, at any size, and
+  keeps the first valid verdict for that content, PASS or BLOCK. An interrupted, refused or damaged
+  review counts for nothing and allows another. After two BLOCK verdicts on one merge review the
+  chief parks the task with one founder decision: split, re-scope or drop. That is an instruction;
+  the command only prints the count.
+
+This amends D29's single round per review for changes made after the merge review. The design, plan
+and merge reviews stay one round each.
+
+**Cost:** a fix review for nearly every milestone, about a minute each in the first three measured,
+and the merge reviewer no longer sees a full-gate receipt: the recorded task gates and any sample are
+its evidence, and the full gate still decides DONE. A goal in flight whose content changed after its
+merge review needs one fix review before DONE.
+
+**Accepted limits:** the review files are local and the chief can write them, as with the merge
+review before, so the rule stops an unread change from being forgotten or relabelled, not forged. A
+change made and fully undone after the merge review is not shown to the reviewer, since it does not
+merge.
+
+**Over:** S-14's rule, which asked for the follow-up only after a recorded late failure. It had to
+decide from gate history what had failed, and three reviews each found a way for a retry, an upgrade
+or a failed write to hide a failure. Also over exempting fixes of the review's own findings, which
+rests on a label the chief writes; judging each later commit, which merges, empty commits and plan
+edits slipped past; and repeating the whole merge review
+([design](../goals/S-16/design.md#rejected-options)).
+
+**Why:** 11 of 14 recent merge reviews blocked, and with the full gate run first each block threw
+away a passing one: 10.5 h in ten days in one product repository
+([measurement](../product/measurements.md#2026-12-23--review-and-gate-minutes-s-16)). Fixes made after
+the review merged without an independent reader. The founder chose on 2026-12-23 that every code
+change after the merge review is reviewed. No saving is claimed until the next five closed goals
+under this order are compared ([weekly improvement](../runbooks/factory.md#weekly-improvement)).
