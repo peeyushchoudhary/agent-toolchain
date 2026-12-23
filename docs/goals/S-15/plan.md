@@ -54,7 +54,7 @@ worktree words and asserts that no shipped file but the installer's list names t
 and change nothing else in it. With the queue text gone, bring `references/factory.md` the corrections and two rules T1 left for this task, with
 their assertions, within its 400 words. Do not touch worktree retirement, usage accounting or any user's state files.
 
-### [ ] T3 — Reuse one receipt and stop work that is not converging
+### [x] T3 — Reuse one receipt and stop work that is not converging
 writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T2
@@ -127,5 +127,6 @@ sections carry their date and figures, and the runbook names what to compare. Cl
   from `reads:` (default).
 - 2026-12-23 T1: the two rules on cleared environments and killed gates are in the runbook now and join the factory reference in T2 (default).
 - 2026-12-23 T2: the queue's assertions go with it; an ordinary receipt now feeds the rehearsal's report, whose wait counts must match the recorded wait rows (default).
+- 2026-12-23 T3: S-14's shorter phrasings make room under the word ceilings, with every rule kept (default).
 
 ## Parked

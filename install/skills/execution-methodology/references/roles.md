@@ -11,4 +11,4 @@ Use the named agent or pass its exact model and effort explicitly. If unavailabl
 
 Confirm the chief's selection before dispatch. Unset `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` to avoid overrides.
 
-`goal.py cost` records usage. Limits are one builder per task, one review per stage, agent `maxTurns` and five planning questions.
+`goal.py cost` records usage. Limits are one builder per task at a time, one review per stage, agent `maxTurns` and five planning questions.

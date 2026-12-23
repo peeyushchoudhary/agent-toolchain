@@ -303,6 +303,17 @@ class Loop(unittest.TestCase):
     def test_background_gate_worktree_is_removed_when_run_finishes(self):
         self.assertIn("remove that worktree when the run ends", loop_step(8))
 
+    def test_the_stop_rule_parks_with_one_decision(self):
+        # S-15, AC4: three rounds without a commit, doubled writes or an external wait park with one decision.
+        step = loop_step(5)
+        self.assertNotIn("stays red", step)
+        for words in ("three rounds without its `[Tn]` commit", "one builder dispatch or chief repair",
+                      "`writes` more than doubles after approval", "waits only on something external",
+                      "one founder decision", "split, re-scope or drop"):
+            self.assertIn(words, step)
+        self.assertIn("widening `writes` outside `protected` to at most double", flat(ENTRY))
+        self.assertIn("one builder per task at a time", flat(ROLES))
+
     def test_at_most_four_builders_run_at_once(self):
         self.assertIn("four builders", loop_step(3))
 
@@ -367,6 +378,13 @@ class Close(unittest.TestCase):
                       "git ls-remote", "both tags go, or neither"):
             self.assertIn(words, step)
 
+    def test_close_reuses_identical_full_gate_and_e2e_receipt(self):
+        # S-15, AC3: a receipt is keyed by tree and command (test_goal.SharedReceiptTest),
+        # so the e2e step runs only when its command differs from full_gate's.
+        text = flat(CLOSE).split("## Milestone close", 1)[1]
+        step = text[text.index("--name full_gate"):text.index("`goal.py done`")]
+        self.assertIn('`--name e2e --cmd "<e2e>"` unless it is the same command: one receipt serves both', step)
+
     def test_the_loop_records_builder_and_sample_worktrees(self):
         # S-8 (D34), AC7: every worktree the chief makes is recorded, so cleanup may remove it.
         self.assertIn("goal.py own --goal <id> <path>", loop_step(3))
@@ -389,6 +407,13 @@ class Planning(unittest.TestCase):
                       "`full_gate: modules`", "Decisions line naming the module that runs each non-test check",
                       "Prefer derived gates"):
             self.assertIn(words, text)
+
+    def test_planning_reuses_one_receipt_only_for_the_same_assertions_and_build(self):
+        # S-15, AC3: e2e takes the full_gate command only when that run has the same assertions and build.
+        rule = sentence(PLANNING, "one receipt")
+        for words in ("`full_gate` already runs the milestone's e2e", "same assertions", "same build",
+                      "give `e2e` the same command"):
+            self.assertIn(words, rule)
 
     def test_frozen_test_migration_contract_is_explicit(self):
         for path in (ENTRY, PLANNING, MODULES, CLOSE):

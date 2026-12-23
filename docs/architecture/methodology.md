@@ -92,7 +92,7 @@ Push, merge, deploy and publish require explicit founder authorization.
   searches. The other vendor handles read-only review. Agent files
   ship to both harnesses, marked: `agents/*.md` to `~/.claude/agents/`, `agents/*.toml` to
   `$CODEX_HOME/agents/` ([personas.md](personas.md) holds the evidence). The caps are structural:
-  one builder per task, at most four at once, one review round per stage, the builder's and the
+  one builder per task at a time, at most four at once, one review round per stage, the builder's and the
   scout's `maxTurns`, at most five planning questions.
 - **Gates sized at planning (v7.2, D32).** Each task names its `gate:`, at most 600 s alone, and the
   tasks it `needs:`; `goal.py next` lists the ready ones and the chief dispatches a builder per
