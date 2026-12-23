@@ -593,6 +593,10 @@ class Close(unittest.TestCase):
             self.assertIn(words, text)
         self.assertIn("chief places it only when told", flat(ENTRY))
 
+    def test_a_removed_finding_names_the_removal(self):
+        # S-18 merge review R3: removed-by closes a finding only by removing the work.
+        self.assertIn("or, work removed: `- [x] R1 removed-by <sha> cause: <c>`", flat(CLOSE))
+
     def test_proofs_are_called_only_when_declared(self):
         # S-18, AC8
         self.assertIn("where the goal declares test migrations", flat(CLOSE))

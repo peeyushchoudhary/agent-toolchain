@@ -7,8 +7,8 @@ the other vendor's CLI, creating `<stage>-review.md` (merge: `review.md`; fix: `
 without overwriting. `done` requires one current merge header.
 
 Never reclass blockers. Close with a `[Tn][Rn]` fix commit adding/changing its test; tick it, adding above
-`paths:`, `- [x] R1 resolved-by <sha> closes <test path>::<name> cause: <c>`; or:
-`- [x] R1 removed-by <sha> cause: <c>`. `<c>`: `context` (packet gap), `logic` (wrong build) or `spec` (wrong criteria). Park
+`paths:`, `- [x] R1 resolved-by <sha> closes <test path>::<name> cause: <c>`; or, work removed:
+`- [x] R1 removed-by <sha> cause: <c>`. `<c>`: `context` (packet gap), `logic` (wrong build), `spec` (wrong criteria). Park
 non-blocking ones.
 
 ## Milestone close
@@ -33,7 +33,7 @@ tags." It covers that close only. Only the founder adds it, and only to a privat
    when the milestone is the goal's last.
 3. `git tag goal/<id>/<milestone> <head>`, not `gh`'s checkout;
    `git push --atomic origin goal/<id>/approved goal/<id>/<milestone>`. If a re-approval moved a pushed approval tag, add
-   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` from `git ls-remote`; both tags go, or
+   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` from `git ls-remote`; both tags, or
    neither.
 4. `goal.py cleanup --goal <id> --apply` removes only `own`-recorded worktrees and
    branches `origin/main` holds.
