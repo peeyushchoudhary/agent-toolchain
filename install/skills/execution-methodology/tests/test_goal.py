@@ -2192,6 +2192,16 @@ class FixReviewTest(ReviewerCase):
         self.assertEqual(sorted(p.name for p in ctx.runs.glob("fix-review-*")),
                          sorted(f"fix-review-{key}.{end}" for end in ("diff", "commits", "checklist.md")))
 
+    def test_frontmatter_is_never_exempt(self):
+        # A line that looks like a section heading inside the frontmatter starts no section, as in parse_plan.
+        self.repo.edit(PLAN, "touches: [none]", "## Parked\ntouches: [none]")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        self.repo.edit(PLAN, "touches: [none]", "touches: [auth]")
+        self.repo.commit("F-9: a frontmatter edit")
+        self.assertRow(8, DIFFERS)
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()

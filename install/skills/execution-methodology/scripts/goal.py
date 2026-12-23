@@ -289,8 +289,11 @@ def content_key(root, plan_rel, reviewed, commit):
         raise RuntimeError(f"git ls-tree {commit}: {listing.stderr.decode(errors='replace').strip()}")
     records = listing.stdout
     if plan:
-        out, section = [], ""
-        for line in plan[1].decode(errors="surrogateescape").splitlines(keepends=True):
+        lines = plan[1].decode(errors="surrogateescape").splitlines(keepends=True)
+        stripped = [l.strip() for l in lines]
+        body = 2 + stripped[1:].index("---") if stripped[:1] == ["---"] and "---" in stripped[1:] else 0
+        out, section = lines[:body], ""  # the frontmatter counts whole: no section starts inside it
+        for line in lines[body:]:
             if line.startswith("## "):
                 section = line[3:].strip().split(" (")[0].strip()  # the section's name, as parse_plan reads it
             elif section in ("Decisions", "Parked"):
