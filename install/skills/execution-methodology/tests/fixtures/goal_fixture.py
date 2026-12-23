@@ -9,7 +9,9 @@ can be made to pass or fail without changing the committed tree.
 from __future__ import annotations
 
 import atexit
+import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -162,6 +164,11 @@ def env(**extra):
     return e
 
 
+def seal(body):
+    """body as goal.py keeps a fix review: its own hash on the last line."""
+    return f"{body}sha256: {hashlib.sha256(body.encode()).hexdigest()}\n"
+
+
 class Repo:
     """A temporary repository with the fixture goal committed and tagged as approved."""
 
@@ -232,6 +239,30 @@ class Repo:
 
     def review(self, body, reviewed="HEAD", reviewer="codex gpt-6.3-astra at medium (read-only), 2026-01-01, merge"):
         self.write(".runs/F-9/review.md", f"reviewer: {reviewer}\nreviewed: {self.git('rev-parse', reviewed)}\n\n{body}")
+
+    def fix_key(self, end="HEAD"):
+        """The key of end's content under the current review.md, computed apart from goal.py."""
+        plan = "docs/goals/F-9/plan.md"
+        text = subprocess.run(["git", "show", f"{end}:{plan}"], cwd=self.dir, env=env(), capture_output=True,
+                              text=True, check=True).stdout
+        text = re.sub(r"(?m)^### \[[ x!]\](?= T\d)", "### [ ]", text)
+        text = re.sub(r"(?ms)^(## (?:Decisions|Parked)\n).*?(?=^## |\Z)", r"\1", text)
+        listing = subprocess.run(["git", "ls-tree", "-r", "-z", "--full-tree", end], cwd=self.dir, env=env(),
+                                 capture_output=True, check=True).stdout
+        listing = listing.replace(self.git("rev-parse", f"{end}:{plan}").encode() + f"\t{plan}\0".encode(),
+                                  hashlib.sha256(text.encode()).hexdigest().encode() + f"\t{plan}\0".encode())
+        return hashlib.sha256(self.reviewed().encode() + b"\0" + listing).hexdigest()[:16]
+
+    def reviewed(self):
+        return re.search(r"^reviewed: (\S+)", self.read(".runs/F-9/review.md"), re.M)[1]
+
+    def fix_review(self, findings="", verdict="PASS", end="HEAD"):
+        """A valid fix review of end's content under the current review.md; returns its path."""
+        rel, sha = f".runs/F-9/fix-review-{self.fix_key(end)}.md", self.git("rev-parse", end)
+        self.write(rel, seal("reviewer: codex gpt-6.3-astra at medium (read-only), 2026-01-01, fix\n"
+                             f"range: {self.reviewed()}..{sha}\nreviewed: {sha}\nverdict: {verdict}\n"
+                             f"## Findings\n{findings}"))
+        return rel
 
     def close(self):
         """Tick and commit M1's tasks, then write PASS receipts for HEAD's tree and a review."""

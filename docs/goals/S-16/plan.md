@@ -21,7 +21,7 @@ repository change or external action.
 The local branch `s14-review-first` holds S-14's blocked attempt. Its wording may be reused where it is true of this design; its `late_failures`,
 numbered attempts, stdin transport and gate-history code may not. New text says S-16.
 
-### [ ] T1 — Require a follow-up review of every later change
+### [x] T1 — Require a follow-up review of every later change
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md#interfaces, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
@@ -88,5 +88,6 @@ their minutes, and passing full gates replaced after review, whose target is zer
   row 8 and the packet; its present parts took 159, 186 and 57 s side by side, all passing. R8 adds `personas.md`, R9 and R10 clear up prompts and reads,
   R11 fixes the key's bytes, R12 adds Smallest change (default).
 - 2026-12-23 planning: the full gate and `e2e` are one command, since the rehearsal is part of the full gate (default).
+- 2026-12-23 T1: a closure's commit must name its own finding, checked per closure; the fix stage exits 1 when a verdict already exists and 2 when there is nothing to review; the diff ignores local Git display settings (default).
 
 ## Parked
