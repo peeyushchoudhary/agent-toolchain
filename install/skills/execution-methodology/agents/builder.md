@@ -2,8 +2,8 @@
 name: builder
 description: Implements one task of a goal's plan.md inside its write set, in its own worktree, from the packet the chief dispatches it with; never commits. Dispatched by the chief only.
 tools: Read, Edit, Write, Bash, Grep, Glob
-model: claude-opus-5-5
-effort: high
+model: claude-opus-5-6
+effort: medium
 maxTurns: 200
 permissionMode: dontAsk
 isolation: worktree

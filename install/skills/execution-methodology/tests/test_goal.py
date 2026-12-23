@@ -1632,15 +1632,16 @@ class ReviewRowTest(RepoCase):
                          "codex gpt-6.2-astra at medium (read-only), 2026-01-01, merge",
                          "codex gpt-6.3-astra (read-only), 2026-01-01, merge",
                          "codex gpt-6.3-astra at high (read-only), 2026-01-01, merge",
-                         "claude opus at high (read-only), 2026-01-01, merge"):
+                         "claude opus at high (read-only), 2026-01-01, merge",
+                         "claude claude-opus-5-5 at high (read-only), 2026-01-01, merge"):
             with self.subTest(reviewer=reviewer):
                 self.repo.review("", reviewer=reviewer)
-                self.assertRow(8, "expected exactly one merge reviewer: codex gpt-6.3-astra at medium or claude claude-opus-5-5 at high")
+                self.assertRow(8, "expected exactly one merge reviewer: codex gpt-6.3-astra at medium or claude claude-opus-5-6 at high")
         self.repo.write(".runs/F-9/review.md", f"reviewed: {self.repo.git('rev-parse', 'HEAD')}\n")
         self.assertRow(8, "expected exactly one merge reviewer:")
 
     def test_a_mention_of_the_model_cannot_validate_a_different_review(self):
-        valid = "claude claude-opus-5-5 at high (read-only), 2026-01-01, merge"
+        valid = "claude claude-opus-5-6 at high (read-only), 2026-01-01, merge"
         for header in ("codex " + valid.split(" ", 1)[1], "old model, requested " + valid,
                        valid + " via fallback", valid.replace(", merge", ", plan"),
                        valid + "\nreviewer: codex gpt-6-astra at medium (read-only), 2026-01-01, merge"):
@@ -1650,7 +1651,7 @@ class ReviewRowTest(RepoCase):
 
     def test_a_review_by_either_reviewer_model_is_accepted(self):
         for reviewer in ("codex gpt-6.3-astra at medium (read-only), 2026-01-01, merge",
-                         "claude claude-opus-5-5 at high (read-only), 2026-01-01, merge"):
+                         "claude claude-opus-5-6 at high (read-only), 2026-01-01, merge"):
             with self.subTest(reviewer=reviewer):
                 self.repo.review("", reviewer=reviewer)
                 self.assertRowOk(8)
@@ -1718,16 +1719,16 @@ class ReviewCommandTest(RepoCase):
         self.assertRegex(review, r"^reviewer: codex gpt-6\.3-astra at medium \(read-only\), \d{4}-\d\d-\d\d, merge\n")
         self.assertIn("verdict: PASS", review)
 
-    def test_a_codex_chief_runs_claude_opus_5_5_at_high_with_read_only_tools(self):
+    def test_a_codex_chief_runs_claude_opus_5_6_at_high_with_read_only_tools(self):
         res = self.review("--chief", "codex", "--stage", "plan", "--packet", ".runs/F-9/merge-review-packet.md")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         argv = self.called()["argv"]
         self.assertEqual(Path(argv[0]).name, "claude")
-        for pair in (["-p"], ["--model", "claude-opus-5-5"], ["--effort", "high"], ["--tools", "Read,Grep,Glob"],
+        for pair in (["-p"], ["--model", "claude-opus-5-6"], ["--effort", "high"], ["--tools", "Read,Grep,Glob"],
                      ["--permission-mode", "dontAsk"]):
             self.assertIn(" ".join(pair), " ".join(argv[1:]), argv)
         review = self.repo.read(".runs/F-9/plan-review.md")
-        self.assertRegex(review, r"^reviewer: claude claude-opus-5-5 at high \(read-only\), [-\d]+, plan\n")
+        self.assertRegex(review, r"^reviewer: claude claude-opus-5-6 at high \(read-only\), [-\d]+, plan\n")
 
     def test_the_prompt_is_the_reviewer_persona_then_the_packet(self):
         self.review("--chief", "claude", "--stage", "merge")
@@ -1747,7 +1748,7 @@ class ReviewCommandTest(RepoCase):
         res = self.review("--chief", "codex", "--stage", "merge", FAKE_FENCE="1")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         review = self.repo.read(".runs/F-9/review.md")
-        self.assertTrue(review.startswith("reviewer: claude claude-opus-5-5 at high"), review)
+        self.assertTrue(review.startswith("reviewer: claude claude-opus-5-6 at high"), review)
         self.assertNotIn("```", review)
 
     def test_no_verdict_fails_and_writes_no_review(self):

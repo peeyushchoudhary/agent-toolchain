@@ -159,7 +159,7 @@ Push, merge, deploy and publish require explicit founder authorization.
 - **One review by the other vendor** per stage, read-only and adversarial, with `agents/reviewer.md`,
   run only by `goal.py review --chief <claude|codex> --stage <s>`, which passes the exact model and
   effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
-  Claude chiefs use `gpt-6.3-astra` at `medium`, Codex chiefs use `claude-opus-5-5` at `high`.
+  Claude chiefs use `gpt-6.3-astra` at `medium`, Codex chiefs use `claude-opus-5-6` at `high`.
   The wrapper passes the reviewer body and restricts CLI tools or sandbox access. Tests check
   model/effort agreement, read-only declarations and twin bodies. DONE checks review ancestry,
   exactly one merge header matching the current CLI, model and effort, and blocking closures.

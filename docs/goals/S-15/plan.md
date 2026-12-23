@@ -71,7 +71,7 @@ assertions about a `fix` stage; also
 `test_planning_reuses_one_receipt_only_for_the_same_assertions_and_build` and `test_close_reuses_identical_full_gate_and_e2e_receipt`. In
 `docs/architecture/methodology.md` the builder cap also becomes one per task at a time. Do not change the close order, step 8's samples, the Review section or row 8.
 
-### [ ] T4 — Give every role a current model and a stated effort
+### [x] T4 — Give every role a current model and a stated effort
 writes: install/skills/execution-methodology/agents/builder.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/scout.md, install/skills/execution-methodology/agents/scout.toml, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/tests/test_install.py, docs/architecture/personas.md, docs/architecture/methodology.md, docs/runbooks/codex.md
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/tests/test_install.py
 needs: T3
@@ -128,5 +128,6 @@ sections carry their date and figures, and the runbook names what to compare. Cl
 - 2026-12-23 T1: the two rules on cleared environments and killed gates are in the runbook now and join the factory reference in T2 (default).
 - 2026-12-23 T2: the queue's assertions go with it; an ordinary receipt now feeds the rehearsal's report, whose wait counts must match the recorded wait rows (default).
 - 2026-12-23 T3: S-14's shorter phrasings make room under the word ceilings, with every rule kept (default).
+- 2026-12-23 T4: the reviewer command's test is renamed with its pin; the effort test reads only backticked levels, so a cell with none fails (default).
 
 ## Parked

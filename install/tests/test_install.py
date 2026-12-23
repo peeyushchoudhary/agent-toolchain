@@ -381,7 +381,7 @@ class AgentTest(InstallCase):
     def test_codex_agent_toml_parses_with_exactly_the_schema_keys(self):
         import tomllib  # Python 3.11+
         roles = {"builder": ("gpt-6.2-sol", "high", "workspace-write"),
-                 "reviewer": ("gpt-6.3-astra", "medium", "read-only"), "scout": ("gpt-6-luna", None, "read-only")}
+                 "reviewer": ("gpt-6.3-astra", "medium", "read-only"), "scout": ("gpt-6-luna", "high", "read-only")}
         for name, (model, effort, sandbox) in roles.items():
             text = (AGENTS / f"{name}.toml").read_text(encoding="utf-8")
             self.assertEqual(text.splitlines()[0], f"# Codex custom agent; the same body as agents/{name}.md. "
@@ -407,10 +407,23 @@ class AgentTest(InstallCase):
                     self.assertEqual(cell.split("`")[1::2], [agent["model"]])
             if name in ("builder", "reviewer"):
                 self.assertIn(f"-m {codex['model']} -c model_reasoning_effort={codex['model_reasoning_effort']}", runbook)
+            if name == "reviewer":
+                self.assertIn(f"--model {claude['model']} --effort {claude['effort']}", runbook)
+
+    def test_every_role_effort_matches_the_guide(self):
+        import tomllib
+        guide = (AGENTS.parent / "references" / "roles.md").read_text(encoding="utf-8")
+        for name in AGENT_NAMES:
+            cell = next(line.split("|") for line in guide.splitlines() if line.startswith("| " + name.capitalize()))[4]
+            levels = {part.split()[-1]: part.split("`")[1] for part in cell.split(",") if "`" in part}
+            claude = dict(l.split(": ", 1) for l in md_parts(name)[0].splitlines() if ": " in l)
+            codex = tomllib.loads((AGENTS / f"{name}.toml").read_text(encoding="utf-8"))
+            with self.subTest(name=name):
+                self.assertEqual(levels, {"Claude": claude.get("effort"), "Codex": codex.get("model_reasoning_effort")})
 
     def test_claude_agent_frontmatter_pins_exact_model_ids(self):
-        roles = {"builder": ("claude-opus-5-5", "high"), "reviewer": ("claude-opus-5-5", "high"),
-                 "scout": ("claude-haiku-5-5", None)}
+        roles = {"builder": ("claude-opus-5-6", "medium"), "reviewer": ("claude-opus-5-6", "high"),
+                 "scout": ("claude-haiku-5-5", "medium")}
         for name, (model, effort) in roles.items():
             front, _ = md_parts(name)
             fields = dict(l.split(": ", 1) for l in front.splitlines() if ": " in l)

@@ -2,6 +2,7 @@
 name = "scout"
 description = "Read-only reconnaissance for the chief's planning; returns at most 300 words of identifiers (paths, entry points, the pattern and the test to copy). Dispatched by the chief only."
 model = "gpt-6-luna"
+model_reasoning_effort = "high"
 sandbox_mode = "read-only"
 developer_instructions = """
 You locate; you do not judge. Start from `docs/README.md` and the frontmatter summaries, then grep
