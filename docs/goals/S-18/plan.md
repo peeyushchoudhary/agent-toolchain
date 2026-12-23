@@ -117,7 +117,9 @@ founder approval`.
 - 2026-12-23 re-approval: the founder approved 8 active hours; the first approved pages said 8 hours from first dispatch, which is
   clock time and would park a task that only waited. AC4, design Interface 4, the Outcome and T1's test now say active hours, counted
   by the chief as an estimate. T1's and T3's wording is amended after the tag; T3's D48 says the same.
+- 2026-12-23 fix review 3: PASS with one non-blocking finding, parked (default).
 
 ## Parked
 - Merge review R2: `close.md` no longer says to keep old reviews; `goal.py review` never overwrites one. Restore the sentence when the file has room.
 - Merge review R4: `planning.md` no longer says a needed refactor gets its own task, only an earlier one.
+- Fix review 3, R1: the design's rejected-options line cites a 6.2-hour ceiling that the public measurements do not record; it comes from the private council papers.
