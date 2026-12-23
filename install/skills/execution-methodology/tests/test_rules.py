@@ -204,6 +204,8 @@ class FilesAndNames(unittest.TestCase):
         self.assertIn("Claude pins amended by D46", rows["| [D43"])
         for words in ("standing for usage", "worktree", "queue and session tool superseded by D45"):
             self.assertIn(words, rows["| [D44"])
+        self.assertIn("approved deleting the queue and adding the stop rule",
+                      flat(REPO / "docs" / "decisions" / "decisions.md"))
         measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
         for heading, figures in (
             ("December gate time", ("58.8 h", "18.4 h", "21.5 h", "10.5 h", "8.3 h", "31 s", "25 h",

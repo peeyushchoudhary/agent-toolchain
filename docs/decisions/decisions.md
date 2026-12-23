@@ -740,7 +740,7 @@ share its holder's slot; finding a nested holder by process ancestry; enforcing 
 **Why:** in ten days one product repository spent 58.8 h in full gates and browser suites, most of
 it repeated, replaced or failed, and the queue ran one 31 s job
 ([measurement](../product/measurements.md#2026-12-23--december-gate-time-s-15)). The founder
-approved deleting the queue and the stop rule on 2026-12-23. No saving is claimed until the next
+approved deleting the queue and adding the stop rule on 2026-12-23. No saving is claimed until the next
 five closed goals are compared ([weekly improvement](../runbooks/factory.md#weekly-improvement)).
 
 ## D46 — A current model and a stated effort for every role (S-15)
