@@ -78,7 +78,8 @@ user servers and hooks out of the judge. Each call spends about 23K input tokens
 for merge, and `goal.py done` refuses one from any other model.
 
 The `fix` stage reviews everything changed since the merge review, on a clean tree; `goal.py done`
-needs its PASS on HEAD's content whenever that differs in more than ticks, Decisions or Parked. Its
+needs its PASS on HEAD's content whenever that differs in more than ticks, Decisions or Parked. Run it
+after the merge review's fixes and before migration proofs, `full_gate` and `e2e`. Its
 packet, `fix-review-packet.md`, is optional context. It keeps one verdict per content in
 `.runs/<id>/fix-review-<key>.md`, beside the difference it judged, and prints how many BLOCK verdicts
 this merge review has. Never edit a fix review, whose last line seals it: fix the findings, commit

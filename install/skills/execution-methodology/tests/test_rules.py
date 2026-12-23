@@ -429,6 +429,8 @@ class Close(unittest.TestCase):
                           "`full_gate`", "`e2e`", "`goal.py done`")
         self.assert_order(flat(REPO / "docs" / "runbooks" / "factory.md").split("## First launch and updates", 1)[1],
                           "merge review", "fix review", "migration proofs", "full_gate", "e2e")
+        self.assert_order(flat(REPO / "docs" / "runbooks" / "codex.md").split("The `fix` stage", 1)[1],
+                          "merge review's fixes", "migration proofs", "`full_gate`", "`e2e`")
         self.assert_order(re.search(r"!\[([^]]*)\]\(\.github/images/milestone-flow\.svg\)", flat(REPO / "README.md")).group(1),
                           "merge review", "fix", "fix review", "full and end-to-end", "completion")
         svg = ElementTree.parse(REPO / ".github" / "images" / "milestone-flow.svg").getroot()
