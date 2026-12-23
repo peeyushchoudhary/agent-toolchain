@@ -130,5 +130,8 @@ sections carry their date and figures, and the runbook names what to compare. Cl
 - 2026-12-23 T3: S-14's shorter phrasings make room under the word ceilings, with every rule kept (default).
 - 2026-12-23 T4: the reviewer command's test is renamed with its pin; the effort test reads only backticked levels, so a cell with none fails (default).
 - 2026-12-23 T5: D43 gains the index row it lacked, and the role figures are medians per run (default).
+- 2026-12-23 merge review: BLOCK with R1 to R8, each closed by its own fix commit and test. R1 keeps a separate e2e receipt under
+  `full_gate: modules`; R2 restores the check for jobs before a worktree is retired. R5 states which December figures were never
+  measured instead of estimating them (default).
 
 ## Parked
