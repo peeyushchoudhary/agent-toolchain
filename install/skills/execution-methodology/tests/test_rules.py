@@ -466,6 +466,11 @@ class Close(unittest.TestCase):
             self.assertIn(words, rule)
         self.assertIn("Never edit a fix review", flat(REPO / "docs" / "runbooks" / "codex.md"))
 
+    def test_a_changed_candidate_needs_a_fix_review_only_for_changed_content(self):
+        # S-16 R9: the fix stage refuses a candidate changed only in ticks, Decisions or Parked.
+        rule = sentence(REPO / "docs" / "runbooks" / "factory.md", "Every changed candidate")
+        self.assertIn("a fix review when its content changed beyond ticks, Decisions and Parked", rule)
+
     def test_two_blocks_park_the_task(self):
         # S-16, AC5: like the three-round stop rule, two blocked fix reviews end in one founder decision.
         for path in (ENTRY, CLOSE, REPO / "docs" / "architecture" / "methodology.md"):

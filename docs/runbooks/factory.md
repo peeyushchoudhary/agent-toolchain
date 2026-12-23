@@ -218,7 +218,8 @@ Exit 1 is incomplete, exit 2 is usage or unreadable state, and exit 0 is prepare
 All parked goal tasks, including earlier milestones, prevent preparation. `authorized` is always
 false. Prepared means documentary completeness only. A human verifies candidate identity,
 evidence, deployment conditions and release authority independently. Every changed candidate
-needs matching records, a fix review and required receipts again.
+needs matching records and required receipts again, and a fix review when its content changed beyond
+ticks, Decisions and Parked.
 
 ## Smoke checks and observation
 
