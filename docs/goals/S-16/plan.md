@@ -24,45 +24,51 @@ numbered attempts, stdin transport and gate-history code may not. New text says 
 ### [ ] T1 — Require a follow-up review of every later change
 writes: install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
-reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
-gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.ReviewRowTest test_goal.ReviewCommandTest test_goal.FixReviewTest && ./e2e_run.sh
-AC2, AC3, AC4. Build the design's Interfaces except the Samples line. Merge, design and plan stage behaviour, prompts and assertions stay. In
-`ReviewRowTest`, tests that accept a fix commit gain a passing fix review, and `test_a_non_fix_commit_after_reviewed_is_named` takes the new rule and
-message; every other assertion stays. New class `FixReviewTest`:
+reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md#interfaces, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
+gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.ReviewRowTest test_goal.ReviewCommandTest test_goal.FixReviewTest test_goal.DoneTest test_goal.ModuleRowTest test_goal.SharedReceiptTest test_goal.MigrationGoalTest && ./e2e_run.sh
+AC2, AC3, AC4. Build the design's Interfaces except the Samples line. The merge, design and plan stages keep their arguments, packets, files and assertions; T2 alone
+changes the shared reviewer text. In
+`ReviewRowTest`, tests that accept a fix commit gain a passing fix review, and `test_a_non_fix_commit_after_reviewed_is_named` and
+`test_row8_accepts_plan_only_commit_after_review` take the new rule and message; every other assertion stays. New class `FixReviewTest`:
 - `test_changed_content_needs_a_passing_fix_review`: a finding fix, a gate fix, a commit whose subject looks plan-only, a widened `writes`, a duplicate task
   field and a changed file mode of `plan.md` are each refused without one and accepted with one; ticks, Decisions and Parked need none;
 - `test_a_merge_cannot_hide_unreviewed_content`: diverged branches, one reviewed, merged with either tree;
 - `test_gate_history_does_not_change_the_rule`: the same answer with no, passing, failing and unparseable `checks.jsonl` rows;
 - `test_one_verdict_per_content`: a second call after PASS or BLOCK is refused, also after an empty task commit or a tick; content changed and
   restored keeps its first verdict; a review under another merge review does not count;
-- `test_a_damaged_review_neither_counts_nor_blocks_a_retry`: truncated at every line, edited, wrong model, stage, range or `reviewed:`, a PASS with an
+- `test_a_damaged_review_neither_counts_nor_blocks_a_retry`: truncated at every line, edited, wrong model, stage, range or `reviewed:`, a PASS copied
+  from other content's file, a PASS with an
   open BLOCKING line, and a reviewer that exits without a verdict;
-- `test_concurrent_reviews_keep_the_first_verdict`: two calls on one HEAD, the later one PASS, leave the first BLOCK in place;
-- `test_the_reviewer_gets_the_whole_difference_by_path`: a diff over 2 MB still launches, the prompt names the diff, merge review, earlier fix reviews and
+- `test_concurrent_reviews_keep_the_first_verdict`: two calls on one HEAD, the later one PASS, leave the first BLOCK in place, with
+  no earlier file and with a damaged one;
+- `test_the_reviewer_gets_the_whole_difference_by_path`: a diff over 2 MB still launches, a changed binary file's bytes are in it, the prompt names the diff, merge review, earlier fix reviews and
   checklist, and HEAD moving during the review refuses the result;
 - `test_a_closure_must_name_its_own_finding`: with a passing fix review, a merge closure citing another finding's commit is still refused;
+- `test_blocks_are_counted_per_merge_review`: the printed count, with a block under another merge review left out;
+- `test_the_key_encoding_is_fixed`: a small fixture tree gives one literal key written in the test;
 - `test_the_packet_lists_fix_reviews`.
 The rehearsal in `e2e_run.sh` closes a finding after the merge review and shows DONE refused, then reached through a stub reviewer's fix review.
 
 ### [ ] T2 — Put the review before the full gate
-writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
+writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/architecture/personas.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T1
-reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
+reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md#interfaces, docs/architecture/personas.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules && cd ../../../.. && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_size.py' && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_install.py' && cd install && ./verify.sh --no-suites
 AC1, AC5. `close.md` carries the design's order, the fix review, "fix, fix review, then the gate again" and parking after two BLOCK verdicts on one merge review.
 `SKILL.md`: done row 8, step 8's last-task rule and the Review section's `fix` stage. `reviewer.md` and `reviewer.toml` keep one shared body: the `fix`
 subject (each fix, its effect, any loosened test, and whether each earlier finding is closed), and that the recorded task gates are the evidence, since no
-milestone receipt exists yet. `roles.md`: one review per stage except `fix`. The architecture page, both runbooks, the README and its diagram show the
+milestone receipt exists yet. `roles.md`: one review per stage except `fix`. `personas.md` states the same evidence. The architecture page, both runbooks, the README and its diagram show the
 same order. Make room under the word ceilings by shortening, losing no rule: the separate e2e receipt under `full_gate: modules`, the check for jobs before
 retiring a worktree and founder authority for each external action stay. Tests: `test_close_reviews_before_the_full_gate`,
-`test_the_fix_review_rule_is_stated_everywhere`, `test_the_last_task_starts_no_sample`. Models and efforts do not change.
+`test_the_fix_review_rule_is_stated_everywhere`, `test_two_blocks_park_the_task`,
+`test_no_sample_new_or_pending_starts_after_the_last_task`. Models and efforts do not change.
 
 ### [ ] T3 — Record the decision and what to compare
 writes: docs/decisions/decisions.md, docs/product/measurements.md, docs/runbooks/factory.md, README.md, docs/README.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T2
-reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, docs/decisions/decisions.md#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15, docs/product/measurements.md#2026-12-23--december-gate-time-s-15, docs/runbooks/factory.md#weekly-improvement, README.md#current-state, install/skills/execution-methodology/references/repository.md
+reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, docs/decisions/decisions.md#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15, docs/product/measurements.md#2026-12-23--december-gate-time-s-15, docs/runbooks/factory.md#weekly-improvement, README.md#current-state, install/skills/execution-methodology/references/repository.md, install/skills/execution-methodology/tests/test_rules.py
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules test_docs && cd ../../.. && ./install.sh --dry-run && ./verify.sh --no-suites
 AC1, AC2. Append and index D47: the order, the rule, its cost, its accepted limit and why S-14's version was dropped. Add a dated measurement section with the design's
 review and gate minutes and the 11 of 14. The runbook's weekly section adds, for the next five closed goals: fix reviews per goal and
@@ -77,6 +83,10 @@ their minutes, and passing full gates replaced after review, whose target is zer
 - 2026-12-23 design review: R1, R2, R4 and R6 are closed by judging the content that merges instead of each commit. R3 adds a hash line, R7 an
   exclusive link, R5 keeps the closure's finding name, R8 puts the two-block rule in the design, R9 names the row 8 tests that change (default).
 - 2026-12-23 design review, R10: `goal.py review` gains `--stage fix`, `done` row 8 its messages, and `goal.py packet` a list of fix reviews (default).
+- 2026-12-23 plan review: R1 ties a file to its own content and R2 publishes under a lock, which closes design R7. R3 puts binary bytes in the diff. R4 names the
+  second row 8 test, which closes design R9. R5 stops pending samples too. R6 adds two tests for the two-block rule. R7 widens T1's gate to the classes that use
+  row 8 and the packet; its present parts took 159, 186 and 57 s side by side, all passing. R8 adds `personas.md`, R9 and R10 clear up prompts and reads,
+  R11 fixes the key's bytes, R12 adds Smallest change (default).
 - 2026-12-23 planning: the full gate and `e2e` are one command, since the rehearsal is part of the full gate (default).
 
 ## Parked

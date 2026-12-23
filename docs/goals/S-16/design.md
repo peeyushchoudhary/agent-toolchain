@@ -14,37 +14,47 @@ fixed, fix-reviewed, and only then gated again.
 
 ## Interfaces
 
-- **Content, not commits.** A commit's *content* is its full file list: path, mode and blob, as `git ls-tree -r` gives them. The goal's `plan.md` keeps
-  its path and mode, and its blob is replaced by its text with tick marks and the bodies of Decisions and Parked removed. Every other byte counts,
-  a duplicate field or a widened `writes` included. Merges, empty commits, reverts and commit names therefore cannot change the answer.
+- **Content, not commits.** A commit's *content* is every path, mode and blob in its tree, with the goal's `plan.md` read without tick marks and without the
+  bodies of Decisions and Parked. Every other byte counts, a duplicate field or a widened `writes` included. Merges, empty commits, reverts
+  and commit names therefore cannot change the answer.
+- **Key.** The first 16 hex digits of the SHA-256 of these bytes: the full `reviewed:` SHA of the merge review and a NUL, then the output of
+  `git ls-tree -r -z --full-tree <commit>` unchanged, except that the blob ID in the record of the goal's `plan.md` is replaced by the SHA-256 hex of its normalised
+  bytes. Normalised: in each `### [.] T<n>` heading the tick character becomes a space, and the lines after `## Decisions` and after `## Parked`, up to
+  the next line starting `## ` or the end, are dropped. The headings stay.
 - **Row 8.** Today's checks of `review.md` stay: pinned header, `reviewed:` an ancestor of HEAD, no open BLOCKING line, and each ticked BLOCKING
   finding closed by a commit that holds and whose subject names that finding. The rule that every later commit be a named fix or
   plan-only is replaced: HEAD's content equals the content at `reviewed:`, or a valid fix review of HEAD's content says PASS. Nothing reads `checks.jsonl`.
-- **Fix review file.** `.runs/<id>/fix-review-<key>.md`, where `<key>` is the first 16 hex digits of a SHA-256 over the full `reviewed:` SHA of the
-  merge review and the content. One key is one question, so there is at most one verdict per content and nothing to order: returning to content
-  that was blocked is blocked, and to content that passed has passed. The body is the reviewer's text with the pinned `reviewer:` header ending `, fix`,
-  `range: <merge-reviewed sha>..<HEAD sha>` and `reviewed:` equal to the range's end. The last line is `sha256: <hash of everything above it>`.
+- **Fix review file.** `.runs/<id>/fix-review-<key>.md`. One key is one question, so there is at most one verdict per content and nothing to
+  order: returning to content that was blocked is blocked, and to content that passed has passed. The body is the reviewer's text with the pinned
+  `reviewer:` header ending `, fix`, `range: <merge-reviewed sha>..<HEAD sha>` and `reviewed:` equal to the range's end. The last line is
+  `sha256: <hash of everything above it>`.
 - **Valid** means: the hash matches, there is one header, range, `reviewed:` and verdict, the reviewer is pinned, the range starts at the merge review's
-  commit, and the verdict is BLOCK exactly when an open BLOCKING line exists. Any truncation or edit breaks the hash. Row 8 names an invalid file.
+  commit, the content at the range's end gives the key in the file's own name, and the verdict is BLOCK exactly when an open BLOCKING line exists. Any truncation or edit breaks the hash, and a copy under
+  another key does not match its name. Row 8 names an invalid file.
 - **`goal.py review --chief <c> --stage fix`** needs a clean tree, a merge `review.md` and content that differs from it. It refuses when a valid
-  file for the key exists, PASS or BLOCK, so a verdict cannot be rerun for a better one. It writes `git diff <merge-reviewed> HEAD` to
-  `fix-review-<key>.diff` and names, by path, that diff, the merge review, earlier fix reviews of the same merge review and, for `data`,
+  file for the key exists, PASS or BLOCK, so a verdict cannot be rerun for a better one. It writes `git diff --binary --full-index <merge-reviewed> HEAD`
+  to `fix-review-<key>.diff`, so a changed binary file's bytes are there too, and names, by path, that diff, the merge review, earlier fix reviews of the same merge review and, for `data`,
   `auth` or `external`, the security checklist, with the commit list. The diff is never put in the prompt, so its size cannot stop the
   call. A `fix-review-packet.md`, when present, is added as context and cannot change the range.
 - **Writing the result.** The command writes header, range and hash itself, and refuses the result when it would not be valid or HEAD moved during the
-  review. It writes a temporary file and hard-links it to its final name, which fails when that name exists: of two calls at once, the
-  first verdict stays and the second reports it. An invalid file already there is first renamed to `.damaged-<n>`. Raw output and log are named
-  by key and process, so concurrent calls do not share them.
+  review. Publishing holds an exclusive lock on `.runs/<id>/fix-review.lock`: it looks again for a valid file,
+  keeps it and reports it if there is one, and otherwise renames a finished temporary file into place, first moving a damaged one to `.damaged-<n>`. Every
+  call publishes this way, so the first verdict stays. Raw output and log are named by key and process, so concurrent calls do not share them.
 - **Two blocks.** After two BLOCK verdicts on one merge review the chief parks the task with one founder decision: split, re-scope or drop. This is an
   instruction, like S-15's stop rule; the command only prints how many blocks the merge review has.
 - **`goal.py packet`** adds each valid fix review of the merge review, verdict and findings, to the PR body.
-- **Samples.** Step 8 starts no full-gate sample for a milestone's last task; its full gate follows the review.
+- **Samples.** Step 8 starts no full-gate sample, new or pending, once a milestone's last task is committed; its full gate follows the review.
 
 ## Data touched
 
 `.runs/<id>/` gains the review, its diff, raw output and log per reviewed content, all local. No existing file changes shape. A goal in flight when this is
 installed keeps its merge review and closures; if its content has changed since, fixes of findings included, it needs one fix review before DONE. Rollback is
 reinstalling the previous source, whose `done` ignores the new files.
+
+## Smallest change
+
+The order is wording. The code adds one review stage, one content key, one validity check and one replaced condition in row 8. No gate, receipt or
+migration code changes.
 
 ## What it costs
 
