@@ -111,5 +111,8 @@ founder approval`.
 - 2026-12-23 T1: one helper, section(), added to test_rules.py; SKILL.md and close.md shortened without loss of a rule to hold 961 and 400 words; the chief restored the removed-by line's full form (default).
 - 2026-12-23 T2: planning.md and the reviewer body shortened to hold 400 and 350 words; the design template's heading list moved to references/design.md and the spec template lost three hints (default).
 - 2026-12-23 T3: last-verified dates left as the S-16 commits left them; the architecture summary reworded to stay within 120 words (default).
+- 2026-12-23 merge review: PASS with R1 to R4, all non-blocking. R1 and R3 fixed in their own commits; R2 and R4 parked (default).
 
 ## Parked
+- Merge review R2: `close.md` no longer says to keep old reviews; `goal.py review` never overwrites one. Restore the sentence when the file has room.
+- Merge review R4: `planning.md` no longer says a needed refactor gets its own task, only an earlier one.
