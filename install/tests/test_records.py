@@ -40,6 +40,10 @@ class RecordsTest(unittest.TestCase):
         section = lines[lines.index(D35) + 1:]
         section = section[:next((i for i, l in enumerate(section) if l.startswith("## ")), len(section))]
         reverses = next((l for l in section if l.startswith("**Reverses:**")), "")
+        start = next((i for i, l in enumerate(section) if l.startswith("**Chose:**")), len(section))
+        end = next((i for i in range(start, len(section)) if not section[i].strip()), len(section))
+        chose = " ".join(section[start:end])  # the paragraph, its lines joined (S-17, from S-9's merge review R2)
+        self.assertIn("A change to `install/` is a goal the founder approves like any other", chose)
         self.assertIn("D29", reverses)
         self.assertIn("D30", reverses)
         self.assertIn("ended by D35", table_row(lines, "D29"))
