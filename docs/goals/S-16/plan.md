@@ -64,7 +64,7 @@ retiring a worktree and founder authority for each external action stay. Tests: 
 `test_the_fix_review_rule_is_stated_everywhere`, `test_two_blocks_park_the_task`,
 `test_no_sample_new_or_pending_starts_after_the_last_task`. Models and efforts do not change.
 
-### [ ] T3 — Record the decision and what to compare
+### [x] T3 — Record the decision and what to compare
 writes: docs/decisions/decisions.md, docs/product/measurements.md, docs/runbooks/factory.md, README.md, docs/README.md, docs/architecture/methodology.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T2
@@ -93,5 +93,6 @@ their minutes, and passing full gates replaced after review, whose target is zer
   the key test's fixture file, whose name the repository's dangling-names check forbids; T1's gate does not run that check (default).
 - 2026-12-23 T2: existing sentences were shortened to stay under the word ceilings, with every rule kept; the fix stage's exit codes and block count are in the Codex runbook; the security checklist names both reviewers (default).
 - 2026-12-23 T3: `writes` gains the architecture page, whose summary still says one review per stage and feeds the generated index (default).
+- 2026-12-23 T3: D47 amends D29's single review round; the comparison covers goals that use the new order, with review minutes noted privately (default).
 
 ## Parked

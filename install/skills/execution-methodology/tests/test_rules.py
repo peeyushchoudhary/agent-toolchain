@@ -226,6 +226,23 @@ class FilesAndNames(unittest.TestCase):
             with self.subTest(required=words):
                 self.assertIn(words, weekly)
 
+    def test_the_review_order_decision_is_recorded(self):
+        # S-16 (D47): the decision is indexed, D29 is marked, and the measured minutes and the next comparison are recorded.
+        rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| [D")}
+        self.assertIn("(#d47--", rows["| [D47"])
+        self.assertIn("standing", rows["| [D47"])
+        self.assertIn("amended by D47", rows["| [D29"])
+        measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
+        section = " ".join(measured.split("\n## 2026-12-23 — Review and gate minutes", 1)[1].split("\n## ", 1)[0].split())
+        for figure in ("11 of 14", "1.0 to 1.1 min", "2.1 min", "11 to 13 min", "10.5 h", "No improvement is claimed"):
+            with self.subTest(figure=figure):
+                self.assertIn(figure, section)
+        weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
+        for words in ("fix reviews per goal and their minutes", "passing full gates replaced after review, whose target is zero"):
+            with self.subTest(required=words):
+                self.assertIn(words, weekly)
+
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)

@@ -209,3 +209,23 @@ The harnesses' tasks differ, so these runs show where time goes; the harnesses c
 for quality. The next ten Claude builds are compared against this on minutes, output tokens and
 rounds per task, as [the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement
 is claimed before then.
+
+## 2026-12-23 — Review and gate minutes (S-16)
+
+Projects unnamed. The baseline for
+[D47](../decisions/decisions.md#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16),
+with the full gate still run before the merge review.
+
+| Measure | Value |
+|---|---|
+| Recent merge reviews that blocked | 11 of 14 |
+| Fix review, three measured on 2026-12-23 | 1.0 to 1.1 min each |
+| Merge review, one measured | 2.1 min |
+| This repository's full gate | 11 to 13 min |
+| Passing full gates replaced after review, one product repository, ten days | 10.5 h |
+
+The 10.5 h is the row in [December gate time](#2026-12-23--december-gate-time-s-15), not a further
+cost. Four timed reviews are a small sample. Fix reviews per goal have no figure yet.
+
+The next five closed goals under the new order are compared against this as
+[the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement is claimed before then.

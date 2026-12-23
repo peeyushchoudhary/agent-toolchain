@@ -62,8 +62,10 @@ runs**. Run it in the background where the harness limits command time, and insp
 seems stuck. The timeline's timing is illustrative.
 
 When a milestone's full gate already runs its end-to-end suite, one receipt serves both. Work that
-is not converging is parked with one founder decision. Every dispatched role runs a pinned model at
-a stated effort, listed in the [role guide](install/skills/execution-methodology/references/roles.md).
+is not converging is parked with one founder decision. The independent merge review comes before the
+full gate, and any code change after it needs a short follow-up review before the milestone is done.
+Every dispatched role runs a pinned model at a stated effort, listed in the
+[role guide](install/skills/execution-methodology/references/roles.md).
 Whether these save time is not yet measured; the weekly comparison tracks it.
 
 Use the private report to review heavy-slot waits and possible repeat checks. Audit linked

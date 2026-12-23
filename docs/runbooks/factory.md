@@ -258,6 +258,16 @@ and rounds per task. If more than two of the ten need a second round because the
 incomplete, the Claude builder returns to `high`. The harnesses' tasks differ, so compare each with
 its own December figures, never with the other. Claim no saving before each set is measured.
 
+The review order
+([D47](../decisions/decisions.md#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16))
+is compared over the next five closed goals that use it, against the
+[review and gate minutes](../product/measurements.md#2026-12-23--review-and-gate-minutes-s-16): fix
+reviews per goal and their minutes, and passing full gates replaced after review, whose target is
+zero. Count the fix reviews from the goal's `.runs/<id>/fix-review-<key>.md` files and the replaced
+gates from its `checks.jsonl`: a passing `full_gate` at close that a later review's findings made
+stale. No command records a review's minutes, so note them privately when it runs; a missing note is
+unknown. Claim no saving before the five are measured.
+
 From a selected checkout, review its goal's private rolling report. The default window is seven
 days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML
 to ignored local storage. The report uses the same inclusive UTC cutoff for all its sections.
