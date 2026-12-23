@@ -158,10 +158,10 @@ class FilesAndNames(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^## ", readme.read_text(encoding="utf-8"), re.M)), 7)
         for path, required in (
             (readme, ("report.py", "workspaces.py")),
-            (FACTORY, ("workspaces.py audit", "--apply --idle", "ignored", "branches", "report.py", "unknown")),
+            (FACTORY, ("workspaces.py audit", "--apply --idle", "no session, job or child", "ignored", "branches", "report.py", "unknown")),
             (runbook, ("cost --json", "--days 7", "cached input", "tokens", "null",
                        "nested checks", "full_gate", "e2e", "migration proofs",
-                       "workspaces.py", "retire --goal", "--apply --idle", "retire: retained")),
+                       "workspaces.py", "retire --goal", "--apply --idle", "no session, job or child", "retire: retained")),
         ):
             text = flat(path)
             for words in required:

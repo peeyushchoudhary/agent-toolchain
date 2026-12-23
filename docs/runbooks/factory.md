@@ -119,7 +119,7 @@ python3 -B "$factory_scripts/workspaces.py" retire --goal G-1 \
 ```
 
 `retire: eligible (preview)` means the current checks passed. Before applying, confirm that no
-session or child is using the target. Run the same command with `--apply --idle` before `--`
+session, job or child is using the target. Run the same command with `--apply --idle` before `--`
 to attest idleness and repeat every check. The tool verifies a unique ownership record matching
 path, HEAD and branch, and requires the target HEAD to be an ancestor of the integrating HEAD.
 For staged-only work, every changed index entry, including deletions, must match the integrated

@@ -23,7 +23,7 @@ children after an abnormal exit before rerunning heavy work.
 
 Run `workspaces.py audit ROOT [ROOT ...]` offline. After integration, preview
 `workspaces.py retire --goal ID --head SHA PATH` from the integrating checkout. Apply with
-`--apply --idle` only after checking that no session or child uses it. The tool rechecks
+`--apply --idle` only after checking that no session, job or child uses it. The tool rechecks
 recorded identity, ancestry and staged changes. Keep retained paths, including any ignored files,
 intact for owner inspection. The tool preserves branches.
 
