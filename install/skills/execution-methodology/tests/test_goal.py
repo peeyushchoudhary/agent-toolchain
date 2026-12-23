@@ -2124,6 +2124,18 @@ class FixReviewTest(ReviewerCase):
         self.assertIn(str(copy), called["argv"][-1])
         self.assertNotIn(str(installed), called["argv"][-1])
 
+    def test_non_task_checkbox_change_requires_fix_review(self):
+        self.repo.edit(PLAN, "## Tasks\n", "## Notes\n\n### [ ] T1example\n### [ ] T1 — one\n\n## Tasks\n")
+        self.repo.commit("F-9: before the review")
+        self.repo.review("No findings.\n")
+        self.assertRowOk(8)
+        for old, new in (("### [ ] T1example", "### [x] T1example"), ("### [ ] T1 — one", "### [x] T1 — one")):
+            with self.subTest(old):
+                self.repo.edit(PLAN, old, new)
+                self.repo.commit("F-9: a tick outside the tasks")
+                self.assertRow(8, DIFFERS)
+                self.repo.review("No findings.\n")
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()

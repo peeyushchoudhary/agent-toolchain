@@ -289,13 +289,14 @@ def content_key(root, plan_rel, reviewed, commit):
         raise RuntimeError(f"git ls-tree {commit}: {listing.stderr.decode(errors='replace').strip()}")
     records = listing.stdout
     if plan:
-        out, skip = [], False
+        out, section = [], ""
         for line in plan[1].decode(errors="surrogateescape").splitlines(keepends=True):
             if line.startswith("## "):
-                skip = line.rstrip() in ("## Decisions", "## Parked")
-            elif skip:
+                section = line.rstrip()
+            elif section in ("## Decisions", "## Parked"):
                 continue
-            out.append(re.sub(r"^### \[[ x!]\](?= T[0-9])", "### [ ]", line))
+            tick = section == "## Tasks" and TASK_RE.match(line)  # a task's heading, nowhere else
+            out.append(line[:tick.start(1)] + " " + line[tick.end(1):] if tick else line)
         digest = hashlib.sha256("".join(out).encode(errors="surrogateescape")).hexdigest().encode()
         name = b"\t" + os.fsencode(plan_rel)
         records = b"\0".join(r[:r.rindex(b" ", 0, -len(name)) + 1] + digest + name if r.partition(b"\t")[2] == name[1:]
