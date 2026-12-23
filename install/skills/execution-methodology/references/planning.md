@@ -7,7 +7,7 @@
 5. Write `plan.md`: one-session tasks, each with `needs:` and a `gate:` under 600 s alone over its
    module's build, named test and tests its writes reach. Lacking `docs/goals/modules.json`,
    draft it by [modules.md](modules.md), committed with the plan; prefer derived gates to `gate:`
-   lines. When `full_gate` already runs the milestone's e2e with the same assertions and same build,
+   lines. Except with `modules`, when `full_gate` already runs the milestone's e2e with the same assertions and same build,
    give `e2e` the same command: one receipt serves both. Time its `gate` once; `goal.py lint` passes.
 6. Ask at most five `- Q:` lines under Parked; answers become Decisions.
 7. The other vendor reviews design, then plan; resolve findings there.
@@ -18,7 +18,7 @@
 
 MUST
 - Cut each task to one session: `writes`, `tests-may-change`, `reads:` as `path#anchor` identifiers including the pattern to copy, one named test; fresh sessions restart from the plan alone.
-- Write each criterion as behaviour a human can verify, instanced by a task's named test.
+- Write each criterion as human-verifiable behaviour, instanced by a task's named test.
 - State what each builder must not do: widen scope, touch other tests, add configuration or dependencies.
 - Put every magic value, signature, path and test name in the task text; packets carry identifiers, not text.
 - Resolve spec, design and plan contradictions before dispatch; an unsettled choice is a Decisions or `- Q:` line.

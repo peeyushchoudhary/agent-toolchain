@@ -436,6 +436,11 @@ class Planning(unittest.TestCase):
                       "Prefer derived gates"):
             self.assertIn(words, text)
 
+    def test_shared_receipt_rule_excludes_module_full_gates(self):
+        # S-15 R1: module receipts have their own keys, so `full_gate: modules` never serves e2e.
+        self.assertIn("Except with `modules`", sentence(PLANNING, "one receipt"))
+        self.assertIn("`e2e` keeps its receipt", sentence(CLOSE, "With `full_gate: modules`"))
+
     def test_planning_reuses_one_receipt_only_for_the_same_assertions_and_build(self):
         # S-15, AC3: e2e takes the full_gate command only when that run has the same assertions and build.
         rule = sentence(PLANNING, "one receipt")
