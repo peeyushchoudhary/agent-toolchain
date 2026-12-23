@@ -49,7 +49,7 @@ changes the shared reviewer text. In
 - `test_the_packet_lists_fix_reviews`.
 The rehearsal in `e2e_run.sh` closes a finding after the merge review and shows DONE refused, then reached through a stub reviewer's fix review.
 
-### [ ] T2 — Put the review before the full gate
+### [x] T2 — Put the review before the full gate
 writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/architecture/personas.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T1
@@ -91,5 +91,6 @@ their minutes, and passing full gates replaced after review, whose target is zer
 - 2026-12-23 T1: a closure's commit must name its own finding, checked per closure; the fix stage exits 1 when a verdict already exists and 2 when there is nothing to review; the diff ignores local Git display settings (default).
 - 2026-12-23 T1: its gate passed in 1,046 s on a busy machine, over the 600 s target; its parts take about 610 s. A chief repair renames
   the key test's fixture file, whose name the repository's dangling-names check forbids; T1's gate does not run that check (default).
+- 2026-12-23 T2: existing sentences were shortened to stay under the word ceilings, with every rule kept; the fix stage's exit codes and block count are in the Codex runbook; the security checklist names both reviewers (default).
 
 ## Parked

@@ -92,13 +92,14 @@ Push, merge, deploy and publish require explicit founder authorization.
   searches. The other vendor handles read-only review. Agent files
   ship to both harnesses, marked: `agents/*.md` to `~/.claude/agents/`, `agents/*.toml` to
   `$CODEX_HOME/agents/` ([personas.md](personas.md) holds the evidence). The caps are structural:
-  one builder per task at a time, at most four at once, one review round per stage, the builder's and the
+  one builder per task at a time, at most four at once, one review round per stage except `fix`, the builder's and the
   scout's `maxTurns`, at most five planning questions.
 - **Gates sized at planning (v7.2, D32).** Each task names its `gate:`, at most 600 s alone, and the
   tasks it `needs:`; `goal.py next` lists the ready ones and the chief dispatches a builder per
   ready task, each in a fresh isolated worktree from the goal branch, which carries every committed
   dependency. Task checks run one at a time; the full gate runs every third task commit in the
-  background, in a detached worktree, where it takes 600 s or less, else only at close. The chief
+  background, in a detached worktree, where it takes 600 s or less, else only at close; no sample,
+  new or pending, starts once a milestone's last task is committed (S-16). The chief
   records each builder's worktree and each sample's with `goal.py own` (D34). `gate.py` records
   every run in `.runs/<id>/checks.jsonl`.
 - **Module map (v7.3, D33).** A repository may commit `docs/goals/modules.json`: each test module's
@@ -146,11 +147,13 @@ Push, merge, deploy and publish require explicit founder authorization.
   `protected` (the spec and the design's frozen sections included); no test changed outside
   `tests-may-change`; frozen view unchanged; `full_gate`, `e2e` and applied-migration proofs on
   HEAD's tree; no open blocking review finding, each closed by a named test or by removal, under a reviewer line naming
-  the pinned model. Row 5 also names each way the map at HEAD shrank the approved one. It reads no
-  verdict, round or grant.
+  the pinned model, and a fix review's PASS on HEAD's content when that differs from what the merge
+  review read in more than ticks, Decisions or Parked (S-16). Row 5 also names each way the map
+  at HEAD shrank the approved one. It counts no round or grant.
 - **The close** ([close.md](../../install/skills/execution-methodology/references/close.md)): the
-  `full_gate`, `e2e` and declared migration receipts, the merge review, `goal.py done` printing
-  DONE, then explicit founder authorization permits the branch push and PR. Once the founder says to merge, the chief runs `gh pr merge
+  merge review, its fixes and their fix review, then the declared migration, `full_gate` and `e2e`
+  receipts, `goal.py done` printing DONE, then explicit founder authorization permits the branch push and PR. A proof or gate
+  that fails after the review is fixed, fix-reviewed and only then run again. Once the founder says to merge, the chief runs `gh pr merge
   <n> --merge`, with `--delete-branch` only at the goal's last milestone; tags
   `goal/<id>/<milestone>` at the PR's head commit and pushes it with `goal/<id>/approved` in one
   atomic push, leased with `--force-with-lease` when a re-approval moved a pushed approval tag; then
@@ -165,8 +168,16 @@ Push, merge, deploy and publish require explicit founder authorization.
   exactly one merge header matching the current CLI, model and effort, and blocking closures.
   The header records the requested model and cannot authenticate the provider. Stages are
   design whenever `design.md` exists, plan before the approval tag, merge on the milestone diff (with
-  the security checklist when `touches` names data, auth or external). One round each, no grant.
-  Each closed blocking finding carries `cause: context|logic|spec`, which `goal.py packet` counts;
+  the security checklist when `touches` names data, auth or external), and fix on everything changed
+  since the merge review. One round each except fix, no grant.
+- **The fix review (S-16)** judges content, not commits: every path, mode and blob of HEAD, with
+  `plan.md` read without its ticks, Decisions and Parked. `goal.py review --stage fix` gives the
+  reviewer the whole difference by path and keeps one verdict per content, PASS or BLOCK, in
+  `.runs/<id>/fix-review-<key>.md`; a damaged file counts for nothing and allows another run. No gate
+  history is read. After two BLOCK verdicts on one merge review the chief parks the task with one
+  founder decision; the command only prints the count. `goal.py packet` lists each fix review.
+- **Finding causes and the approval page.** Each closed blocking finding carries
+  `cause: context|logic|spec`, which `goal.py packet` counts;
   `goal.py packet --approval` renders the spec, the design's Structure and Interfaces, the task table
   and the open questions as `.runs/<id>/approval.html` for the approval touchpoint.
 - **One guard.** `guard.py`, installed per clone by `git-hooks.sh`: home paths, emails, private
@@ -204,6 +215,10 @@ policing per line of done-check. See [measurements.md](../product/measurements.m
   against an already-replaced map fails; a separately founder-approved baseline without it inherits
   no migration proofs. Chiefs/builders cannot re-tag to close the original goal. No cryptographic
   identity or history-rewrite protection is added.
+- **Review files are local.** The chief can write the merge review and the fix reviews in ignored
+  `.runs/<id>/`. The rule stops an unread change from being forgotten or relabelled, not forged. A
+  change made and fully undone after the merge review is not shown to the reviewer, since it does
+  not merge.
 - **The evidence is observational**; quota, availability or hosting may explain part of it.
 - **The cross-vendor case rests on n=1.** No comparison has run since D35 ended the pilot.
 - **Stop rule.** Until D35 ended it, any one of these reverted over four weeks on the pilot

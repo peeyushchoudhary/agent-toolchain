@@ -175,8 +175,9 @@ Never unlink or replace the lock file while it is in use.
 
 ## First launch and updates
 
-Complete the existing close checks, including full_gate, e2e, declared migration proofs and the
-pinned merge review. Then assess the exact committed candidate from its checkout.
+Complete the existing close checks in order: the pinned merge review, its fixes and their fix review,
+then declared migration proofs, full_gate and e2e. A failure there is fixed, fix-reviewed and only
+then run again. Then assess the exact committed candidate from its checkout.
 
 ```bash
 git rev-parse HEAD 'HEAD^{tree}'
@@ -217,7 +218,7 @@ Exit 1 is incomplete, exit 2 is usage or unreadable state, and exit 0 is prepare
 All parked goal tasks, including earlier milestones, prevent preparation. `authorized` is always
 false. Prepared means documentary completeness only. A human verifies candidate identity,
 evidence, deployment conditions and release authority independently. Every changed candidate
-needs matching records and required receipts again.
+needs matching records, a fix review and required receipts again.
 
 ## Smoke checks and observation
 

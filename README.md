@@ -100,7 +100,7 @@ before the founder approves the goal with a Git tag.
 The **chief** is your main session in each repository. Independent builders work in parallel
 once their dependencies are committed. The chief integrates one change at a time.
 
-![The chief assigns approved work to separate Git worktrees, integrates changes, records full and end-to-end checks, then obtains independent review before checking completion.](.github/images/milestone-flow.svg)
+![The chief assigns approved work to separate Git worktrees, integrates changes and obtains an independent merge review, then fixes and a fix review, then full and end-to-end checks before checking completion.](.github/images/milestone-flow.svg)
 
 <details>
 <summary>Who can change code, and what evidence is required?</summary>
@@ -109,11 +109,11 @@ once their dependencies are committed. The chief integrates one change at a time
 |---|---|---|
 | Scout | Find relevant files, patterns and tests | Read-only |
 | Builder | Implement a ready task in its own worktree | Stay within the task's files and stage the change |
-| Chief | Integrate, test, commit and collect receipts | Record full and end-to-end results for the exact tree, plus required migration proofs |
-| Reviewer | Check the diff against the approved criteria | Read-only review by the other vendor |
+| Chief | Integrate, test, commit and collect receipts | After review, record full and end-to-end results for the exact tree, plus required migration proofs |
+| Reviewer | Check the milestone diff, then every later change, against the approved criteria | Read-only review by the other vendor |
 
-Resolve blocking findings before closing the milestone. A fix changes the Git tree and
-requires fresh test results.
+The merge review comes before the full gate. Any content changed after it, fixes of its findings
+included, needs a passing fix review and fresh test results before the milestone is done.
 
 </details>
 

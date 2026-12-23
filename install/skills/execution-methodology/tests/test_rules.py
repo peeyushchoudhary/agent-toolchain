@@ -12,6 +12,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 SKILL = Path(__file__).resolve().parents[1]
 REPO = SKILL.parents[2]
@@ -338,6 +339,10 @@ class Loop(unittest.TestCase):
         for words in ("every third task commit", "newest", "600 s", "only at close"):
             self.assertIn(words, step)
 
+    def test_no_sample_new_or_pending_starts_after_the_last_task(self):
+        # S-16, AC1: the milestone's full gate follows its merge review, so no sample may start before it.
+        self.assertIn("none, new or pending, starts once a milestone's last task is committed", loop_step(8))
+
     def test_background_gate_worktree_is_removed_when_run_finishes(self):
         self.assertIn("remove that worktree when the run ends", loop_step(8))
 
@@ -388,6 +393,59 @@ class Close(unittest.TestCase):
                       "merge review", "goal.py done"):
             self.assertIn(words, text)
         self.assertLess(text.index("goal.py migration-proofs"), text.index("goal.py done"))
+
+    def assert_order(self, text, *words):
+        at = 0
+        for w in words:
+            found = text.find(w, at)
+            self.assertGreaterEqual(found, 0, f"{w} missing or out of order")
+            at = found + len(w)
+
+    def test_close_reviews_before_the_full_gate(self):
+        # S-16, AC1: review, fixes and their review come before the proofs and receipts, on every page that gives the order.
+        architecture = REPO / "docs" / "architecture" / "methodology.md"
+        self.assert_order(flat(CLOSE).split("## Milestone close", 1)[1], "Task gates", "merge review", "fixes", "fix review",
+                          "goal.py migration-proofs", "--name full_gate", "--name e2e", "`goal.py done`", "`goal.py packet`")
+        self.assertIn("fix, fix review, then the gate again", flat(CLOSE))
+        self.assert_order(flat(architecture).split("**The close**", 1)[1], "merge review", "fix review", "migration",
+                          "`full_gate`", "`e2e`", "`goal.py done`")
+        self.assert_order(flat(REPO / "docs" / "runbooks" / "factory.md").split("## First launch and updates", 1)[1],
+                          "merge review", "fix review", "migration proofs", "full_gate", "e2e")
+        self.assert_order(re.search(r"!\[([^]]*)\]\(\.github/images/milestone-flow\.svg\)", flat(REPO / "README.md")).group(1),
+                          "merge review", "fix", "fix review", "full and end-to-end", "completion")
+        svg = ElementTree.parse(REPO / ".github" / "images" / "milestone-flow.svg").getroot()
+        name = "{http://www.w3.org/2000/svg}"
+        for text in (svg.find(f"{name}desc").text, " ".join("".join(t.itertext()) for t in svg.iter(f"{name}text"))):
+            self.assert_order(text.lower(), "merge review", "fix", "fix review", "full", "goal.py done")
+
+    def test_the_fix_review_rule_is_stated_everywhere(self):
+        # S-16, AC2: the pages describe the rule goal.py enforces, and both reviewer files take the fix stage.
+        docs = REPO / "docs"
+        row8 = re.search(r"^8\. (`\.runs.*?)(?=\n\n)", ENTRY.read_text(encoding="utf-8"), re.M | re.S).group(1)
+        for words in ("HEAD's content", "ticks, Decisions", "Parked", "fix review", "PASS"):
+            self.assertIn(words, " ".join(row8.split()))
+        self.assertIn("- **fix**,", flat(ENTRY).split("## Review", 1)[1])
+        for path in (CLOSE, docs / "architecture" / "methodology.md", docs / "runbooks" / "codex.md"):
+            with self.subTest(file=path.name):
+                for words in ("fix", "one verdict per content", "ticks, Decisions"):
+                    self.assertIn(words, flat(path))
+        self.assertIn("one review per stage except `fix`", flat(ROLES))
+        for path in (REVIEWER, REVIEWER.with_suffix(".toml")):
+            with self.subTest(file=path.name):
+                for words in ("At stage `fix`", "each fix, its effect, any loosened test", "whether each earlier finding is closed",
+                              "<design|plan|merge|fix>"):
+                    self.assertIn(words, flat(path))
+        for path in (REVIEWER, REVIEWER.with_suffix(".toml"), docs / "architecture" / "personas.md"):
+            with self.subTest(evidence=path.name):
+                self.assertIn("recorded task gates are the evidence, since no milestone receipt exists yet", flat(path))
+
+    def test_two_blocks_park_the_task(self):
+        # S-16, AC5: like the three-round stop rule, two blocked fix reviews end in one founder decision.
+        for path in (ENTRY, CLOSE, REPO / "docs" / "architecture" / "methodology.md"):
+            with self.subTest(file=path.name):
+                rule = sentence(path, "two BLOCK verdicts on one merge review")
+                self.assertRegex(rule, r"\bparks? the task\b")
+        self.assertIn("one founder decision: split, re-scope or drop", sentence(CLOSE, "two BLOCK verdicts"))
 
     def test_close_composes_the_full_gate_from_modules_and_states_the_retry(self):
         text = flat(CLOSE)
