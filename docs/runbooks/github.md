@@ -2,7 +2,7 @@
 summary: GitHub as storage only: private repositories, everything but code and history switched off, one pull request per milestone merged with a merge commit and then tagged. The guard hooks `git-hooks.sh` installs in each clone, what they block at commit and at push, the one override for a deliberate direct push, and why this repository is public by exception.
 read-when: Creating a repository, merging a milestone, or installing the guard in a clone
 covers: []
-last-verified: 2026-10-09
+last-verified: 2026-12-23
 ---
 
 # GitHub
@@ -32,7 +32,9 @@ It writes pre-commit, pre-merge-commit, commit-msg and pre-push hooks into the p
 `guard.py`, and refuses when that file is absent. `--uninstall` removes only its own hooks.
 
 At commit the guard blocks home paths, the local git identity, names on the private list
-(`$PD_PRIVATE_IDENTIFIERS`, else `~/.claude/private-identifiers.txt`) and secrets. At push it
+(`$PD_PRIVATE_IDENTIFIERS`, else `~/.claude/private-identifiers.txt`) and secrets. In a private
+repository the founder may run `git config --local guard.visibility private`, which skips the name
+list there and nothing else; unset it before making the repository public. At push it
 blocks a secret in any commit of the range, not just the net diff
 ([D3](../decisions/decisions.md#d3--the-secret-scan-reads-every-commit-in-the-pushed-range-not-the-net-diff)),
 files over 10 MB, and moving an existing `main` or `master`; `PD_ALLOW_MAIN_PUSH=1 git push` allows
