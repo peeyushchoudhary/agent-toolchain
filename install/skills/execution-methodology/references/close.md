@@ -3,7 +3,7 @@
 ## Findings
 
 `goal.py review` sends [prompt and format](../agents/reviewer.md) and `.runs/<id>/<stage>-review-packet.md` to
-the other vendor's CLI, creating `<stage>-review.md` (merge: `review.md`; fix: `fix-review-<key>.md`)
+the other vendor, creating `<stage>-review.md` (merge: `review.md`; fix: `fix-review-<key>.md`)
 without overwriting. `done` requires one current merge header.
 
 Never reclass blockers. Close with a `[Tn][Rn]` fix commit adding/changing its test; tick it, adding above
@@ -33,7 +33,7 @@ tags." It covers that close only. Only the founder adds it, and only to a privat
    when the milestone is the goal's last.
 3. `git tag goal/<id>/<milestone> <head>`, not `gh`'s checkout;
    `git push --atomic origin goal/<id>/approved goal/<id>/<milestone>`. If a re-approval moved a pushed approval tag, add
-   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` from `git ls-remote`; both tags, or
+   `--force-with-lease=refs/tags/goal/<id>/approved:<sha>`, `<sha>` from `git ls-remote`; both tags go, or
    neither.
 4. `goal.py cleanup --goal <id> --apply` removes only `own`-recorded worktrees and
    branches `origin/main` holds.
