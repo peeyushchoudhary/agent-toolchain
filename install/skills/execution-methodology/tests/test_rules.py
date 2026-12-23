@@ -246,6 +246,11 @@ class FilesAndNames(unittest.TestCase):
                 self.assertIn(words, weekly)
         self.assertNotIn("the one DONE passed on", weekly)  # S-17: a goal closes on one tree per milestone
 
+    def test_the_readme_states_the_small_change_boundary(self):
+        # S-18 merge review R1: only the README and Markdown under docs/, outside docs/goals/, need no goal.
+        self.assertIn("a change only to the README or Markdown under `docs/`, outside `docs/goals/`, needs no goal",
+                      flat(REPO / "README.md"))
+
     def test_the_flow_decision_is_recorded(self):
         # S-18 (D48): the decision is indexed, D29, D42 and D47 are marked, and the idle baseline and the next comparison are recorded.
         rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
