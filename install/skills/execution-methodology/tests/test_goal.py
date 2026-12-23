@@ -2074,6 +2074,24 @@ class FixReviewTest(ReviewerCase):
                 self.assertIn(text, res.stderr)
                 self.assertFalse(self.argv.exists(), "no reviewer ran")
 
+    def test_unreadable_valid_block_cannot_be_replaced(self):
+        self.change()
+        self.assertEqual(self.fix_stage(FAKE_BODY=BLOCKED).returncode, 0)
+        path = self.key_path()
+        before = path.read_bytes()
+        path.chmod(0)
+        self.addCleanup(path.chmod, 0o644)
+        self.argv.unlink(missing_ok=True)
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn(f"{path.name} cannot be read", res.stderr)
+        self.assertFalse(self.argv.exists(), "no reviewer ran")
+        self.assertRow(8, f"{path.name} cannot be read")
+        path.chmod(0o644)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(list(path.parent.glob("*.damaged-*")), [])
+        self.assertRow(8, "says BLOCK")
+
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
         sha = self.change()

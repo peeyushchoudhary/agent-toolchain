@@ -799,13 +799,14 @@ def fix_verdict(ctx, reviewed, key, data):
     return verdicts[0], None
 
 def fix_review(ctx, reviewed, path):
-    """fix_verdict of the file at path, or (None, None) when there is none."""
+    """fix_verdict of the file at path, or (None, None) when there is none; ValueError when it cannot be read."""
     try:
-        return fix_verdict(ctx, reviewed, path.stem.removeprefix("fix-review-"), path.read_bytes())
+        data = path.read_bytes()
     except FileNotFoundError:
         return None, None
-    except OSError as exc:
-        return None, f"unreadable, {exc.strerror}"
+    except OSError as exc:  # it may hold a verdict, so it is neither damaged nor replaceable
+        raise ValueError(f"{path.name} cannot be read ({exc.strerror}); restore it") from None
+    return fix_verdict(ctx, reviewed, path.stem.removeprefix("fix-review-"), data)
 
 def fix_reviews(ctx, reviewed):
     """[(path, verdict)] for every valid fix review of the merge review of `reviewed`."""
@@ -869,7 +870,10 @@ def review_findings(ctx):
     head = git(ctx.root, "rev-parse", "HEAD")
     key, read = (content_key(ctx.root, ctx.plan_rel, reviewed, c) for c in (head, reviewed))
     path = ctx.runs / f"fix-review-{key}.md"
-    verdict, why = ("PASS", None) if key == read else fix_review(ctx, reviewed, path)
+    try:
+        verdict, why = ("PASS", None) if key == read else fix_review(ctx, reviewed, path)
+    except ValueError as exc:
+        return [*out, f"{head[:10]} after reviewed: {exc}"]
     if verdict != "PASS":
         out.append(f"{head[:10]} after reviewed: " + (
             f"{path.name} says BLOCK; fix its findings, commit, then run goal.py review --stage fix" if verdict else
