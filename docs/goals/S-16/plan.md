@@ -26,7 +26,7 @@ writes: install/skills/execution-methodology/scripts/goal.py, install/skills/exe
 tests-may-change: install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_goal.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_goal.ReviewRowTest test_goal.ReviewCommandTest test_goal.FixReviewTest && ./e2e_run.sh
-Build the design's Interfaces except the Samples line. Existing merge, design and plan stage behaviour, prompts and assertions stay; only row 8 tests that
+AC2, AC3, AC4. Build the design's Interfaces except the Samples line. Existing merge, design and plan stage behaviour, prompts and assertions stay; only row 8 tests that
 accept a later fix commit without a review change, by gaining a passing fix review. New class `FixReviewTest`:
 - `test_every_code_commit_after_the_merge_review_needs_a_passing_fix_review`: a finding fix, a gate fix, a commit whose subject looks plan-only,
   and a plan-only commit that widens `writes` are each refused without one and accepted with one; ticks, Decisions and Parked need none;
@@ -47,7 +47,7 @@ tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T1
 reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/references/roles.md, install/skills/execution-methodology/references/security-checklist.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py, docs/architecture/methodology.md, docs/runbooks/codex.md, docs/runbooks/factory.md, README.md, .github/images/milestone-flow.svg
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules && cd ../../../.. && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_size.py' && python3 -B -m unittest discover -s install/tests -t install/tests -p 'test_install.py' && cd install && ./verify.sh --no-suites
-`close.md` carries the design's order, the fix review, "fix, fix review, then the gate again" and parking after two BLOCK verdicts on one merge review.
+AC1, AC5. `close.md` carries the design's order, the fix review, "fix, fix review, then the gate again" and parking after two BLOCK verdicts on one merge review.
 `SKILL.md`: done row 8, step 8's last-task rule and the Review section's `fix` stage. `reviewer.md` and `reviewer.toml` keep one shared body: the `fix`
 subject (each fix, its effect, any loosened test, and whether each earlier finding is closed), and that the recorded task gates are the evidence, since no
 milestone receipt exists yet. `roles.md`: one review per stage except `fix`. The architecture page, both runbooks, the README and its diagram show the
@@ -61,7 +61,7 @@ tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T2
 reads: docs/goals/S-16/spec.md, docs/goals/S-16/design.md, docs/decisions/decisions.md#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15, docs/product/measurements.md#2026-12-23--december-gate-time-s-15, docs/runbooks/factory.md#weekly-improvement, README.md#current-state, install/skills/execution-methodology/references/repository.md
 gate: cd install/skills/execution-methodology/tests && python3 -B -m unittest test_rules test_docs && cd ../../.. && ./install.sh --dry-run && ./verify.sh --no-suites
-Append and index D47: the order, the rule, its cost, its accepted limit and why S-14's version was dropped. Add a dated measurement section with the design's
+AC1, AC2. Append and index D47: the order, the rule, its cost, its accepted limit and why S-14's version was dropped. Add a dated measurement section with the design's
 review and gate minutes and the 11 of 14. The runbook's weekly section adds, for the next five closed goals: fix reviews per goal and
 their minutes, and passing full gates replaced after review, whose target is zero. Update Current state. Named test:
 `test_the_review_order_decision_is_recorded`. Claim no improvement before it is measured.
