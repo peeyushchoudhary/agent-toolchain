@@ -229,3 +229,20 @@ cost. Four timed reviews are a small sample. Fix reviews per goal have no figure
 
 The next five closed goals under the new order are compared against this as
 [the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement is claimed before then.
+
+## 2026-12-23 — Idle time and waits (S-18)
+
+Across the product repositories, unnamed, 12–23 December. The baseline for
+[D48](../decisions/decisions.md#d48--a-standing-merge-authorization-the-next-approved-goal-a-small-lane-and-an-eight-hour-stop-s-18).
+
+| Measure | Value |
+|---|---|
+| Hours with nothing running | 104 of 238 h |
+| Chief stops | 112 |
+| Chief stops after a finished goal | 37 |
+| Chief stops for a merge | 10 |
+| Gates on goals that changed no code | 15.3 h |
+| One task with nothing accepted | 33 h |
+
+The next five closed goals are compared against this as
+[the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement is claimed before then.

@@ -22,7 +22,8 @@ roles, model pins and effort. No cross-project chief or persistent scheduler is 
 
 ## Jobs
 
-1. Plan bounded spec, design and task documents. Review design and plan before founder approval.
+1. Plan bounded spec, design and task documents. Review the plan with
+   its design once before founder approval; a small goal needs no plan review.
 2. Select work through the read-only [portfolio](features/portfolio.md), rechecking current
    state before dispatch. Finish release blockers and integrate returned work first.
 3. Deliver task changes through existing lightweight worktrees, dependency rules and local gates.
@@ -40,8 +41,9 @@ roles, model pins and effort. No cross-project chief or persistent scheduler is 
 
 ## Principles
 
-Keep D29–D30's bounded documents, one adversarial review per artifact, mechanical checks and
-approval/merge touchpoints. Default reversible choices inside scope and log them. Push, merge,
+Keep D29–D30's bounded documents, one adversarial review per stage except `fix`, mechanical checks
+and two touchpoints: approval, and the merge unless the founder's standing line in a private
+repository covers the goal's close (D48). Default reversible choices inside scope and log them. Push, merge,
 deploy, publish, visibility changes and spending require explicit founder authorization.
 DONE and prepared convey evidence, never release authority. Preserve guard rules and the
 1,350-word always-loaded ceiling. Load references and generated page pointers on demand.

@@ -1,7 +1,8 @@
 # Design page
 
 Write one whenever the plan's `touches:` names anything but `none` (data, auth, external,
-interface, ui). One page, `docs/goals/<id>/design.md`, current decisions only:
+interface, ui). One page, `docs/goals/<id>/design.md`, current decisions only, each part
+under its own `##` heading:
 
 1. **Structure**: the components the goal adds or changes, and how they connect.
 2. **Interfaces**: each interface the Outcome names, with its shape; which ones are durable.
@@ -12,7 +13,7 @@ interface, ui). One page, `docs/goals/<id>/design.md`, current decisions only:
 ## Design review
 
 Whenever `design.md` exists, the other vendor's reviewer ([../agents/reviewer.md](../agents/reviewer.md))
-reads it, `spec.md` and `plan.md` only, once, before the plan review, and answers:
+reads it, `spec.md` and `plan.md` only, at the plan stage, once, and answers:
 
 - Does the structure deliver the Outcome without a second way of doing something that exists?
 - Is every durable interface named, and is any break stated in the Outcome?

@@ -1,5 +1,5 @@
 ---
-summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, index, anchors, generated pointers and stale warnings); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only other-vendor review per stage except `fix`, one guard, two founder touchpoints. Includes the shared heavy-check lock, private reporting and worktree retirement. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
+summary: How a goal runs under methodology v7.3 and why: three bounded documents per goal (`spec.md`, `design.md` when `touches` names anything but `none`, `plan.md` with `reads:` per task) frozen at the approval tag; pages disclosed in layers (frontmatter, index, anchors, generated pointers and stale warnings); builder, reviewer and scout roles with declared models; the founder's own session as the chief, with cost recorded, never enforced; gate receipts, the eight-row done check, one read-only other-vendor review per stage except `fix`, one guard, founder approval, merge authorization. Includes the shared heavy-check lock, private reporting and worktree retirement. Also what v6 was and the measurements that retired it, the accepted risks, the ended stop rule, the v6 lessons that still hold, and the rollback.
 read-when: Changing anything under `install/`, or asking how a goal runs, what v7 replaced, its risks or its rollback
 covers: [install/**]
 last-verified: 2026-12-13
@@ -62,7 +62,8 @@ identity, evidence and authority. Shared-home adoption is separate from source v
 requires installed parity, refreshed sessions and guard and workflow checks per checkout.
 Blocked projects continue their existing workflow. Isolated risky rehearsals, weekly comparisons
 and first-launch recovery follow the [factory runbook](../runbooks/factory.md).
-Push, merge, deploy and publish require explicit founder authorization.
+Push, merge, deploy and publish require explicit founder authorization; for a goal's close in a
+private repository, the founder's standing line can give the push and merge in advance (D48).
 
 - **Three documents.** A goal is `docs/goals/<id>/`: `spec.md` (at most 400 words: users and
   problem, what changes for the user, `ACn WHEN … THE SYSTEM SHALL …` criteria, non-goals,
@@ -152,13 +153,16 @@ Push, merge, deploy and publish require explicit founder authorization.
   at HEAD shrank the approved one. It counts no round or grant.
 - **The close** ([close.md](../../install/skills/execution-methodology/references/close.md)): the
   merge review, its fixes and their fix review, then the declared migration, `full_gate` and `e2e`
-  receipts, `goal.py done` printing DONE, then explicit founder authorization permits the branch push and PR. A proof or gate
-  that fails after the review is fixed, fix-reviewed and only then run again. Once the founder says to merge, the chief runs `gh pr merge
-  <n> --merge`, with `--delete-branch` only at the goal's last milestone; tags
+  receipts, `goal.py done` printing DONE, then the branch push, PR, merge and tag pushes on the founder's word, or unasked where the
+  root `AGENTS.md` of a private repository holds the founder's standing authorization line, which covers that close only
+  ([D48](../decisions/decisions.md#d48--a-standing-merge-authorization-the-next-approved-goal-a-small-lane-and-an-eight-hour-stop-s-18)). A proof or gate
+  that fails after the review is fixed, fix-reviewed and only then run again. The chief runs `gh pr merge
+  <n> --merge --match-head-commit <the commit done passed>`, with `--delete-branch` only at the goal's last milestone; tags
   `goal/<id>/<milestone>` at the PR's head commit and pushes it with `goal/<id>/approved` in one
   atomic push, leased with `--force-with-lease` when a re-approval moved a pushed approval tag; then
   runs `goal.py cleanup --goal <id> --apply`, which removes only the recorded worktrees, and their
-  branches, whose work `origin/main` holds (D34).
+  branches, whose work `origin/main` holds (D34). After the goal's last milestone it resumes the next
+  approved goal with an open milestone, or stops when there is none.
 - **One review by the other vendor** per stage, read-only and adversarial, with `agents/reviewer.md`,
   run only by `goal.py review --chief <claude|codex> --stage <s>`, which passes the exact model and
   effort ([D37](../decisions/decisions.md#d37--exact-model-ids-the-cross-vendor-review-runs-through-goalpy-review)).
@@ -167,7 +171,7 @@ Push, merge, deploy and publish require explicit founder authorization.
   model/effort agreement, read-only declarations and twin bodies. DONE checks review ancestry,
   exactly one merge header matching the current CLI, model and effort, and blocking closures.
   The header records the requested model and cannot authenticate the provider. Stages are
-  design whenever `design.md` exists, plan before the approval tag, merge on the milestone diff (with
+  plan, with `design.md` when it exists, before the approval tag and none for a small goal, merge on the milestone diff (with
   the security checklist when `touches` names data, auth or external), and fix on everything changed
   since the merge review. One round each except fix, no grant.
 - **The fix review (S-16)** judges content, not commits: every path, mode and blob of HEAD, with
@@ -183,7 +187,8 @@ Push, merge, deploy and publish require explicit founder authorization.
 - **One guard.** `guard.py`, installed per clone by `git-hooks.sh`: home paths, emails, private
   names and secrets at commit; secrets, files over 10 MB and direct pushes to the default branch at
   push.
-- **Two founder touchpoints** per milestone: approval and merge. Reversible choices in scope are
+- **Two founder touchpoints** per milestone: approval, and the merge unless the founder's standing
+  authorization line covers it. Reversible choices in scope are
   defaulted and logged; scope, data, auth, cost, secrets and external actions park.
 - **One instruction source** for both harnesses, at most 1,350 words always loaded; the references
   and agent files load on demand. `install.sh` records the hash of each file it installs and names

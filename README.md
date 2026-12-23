@@ -64,6 +64,10 @@ seems stuck. The timeline's timing is illustrative.
 When a milestone's full gate already runs its end-to-end suite, one receipt serves both. Work that
 is not converging is parked with one founder decision. The independent merge review comes before the
 full gate, and any code change after it needs a short follow-up review before the milestone is done.
+Small changes take less process: a change only to the README or Markdown under `docs/`, outside
+`docs/goals/`, needs no goal, and a small goal needs no plan review. In a private repository, the founder's standing authorization line lets the chief
+merge a goal that is done; without it the chief waits for the founder's word. After a goal closes,
+the chief starts the next approved one.
 Every dispatched role runs a pinned model at a stated effort, listed in the
 [role guide](install/skills/execution-methodology/references/roles.md).
 Whether these save time is not yet measured; the weekly comparison tracks it.
@@ -92,7 +96,8 @@ a registration marker. If one linked worktree contains another, it keeps both.
 |---|---|---|
 | Name the user, problem and observable acceptance criteria. | Describe interfaces, data, risks and alternatives. Skip only for `touches: [none]`. | Give each task a scope, dependencies, a named test and a check to run. |
 
-The other vendor reviews the design when present, then the plan. Resolve blocking findings
+The other vendor reviews the plan once, with its design when present; a small goal skips this
+review. Resolve blocking findings
 before the founder approves the goal with a Git tag.
 
 </details>

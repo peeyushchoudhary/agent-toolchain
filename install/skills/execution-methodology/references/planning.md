@@ -2,51 +2,51 @@
 
 1. Interview the founder: users, problem, criteria.
 2. Write `docs/goals/<id>/spec.md`.
-3. Send a scout for files, patterns and tests ([roles.md](roles.md)).
-4. Write `design.md` unless `touches:` is `none` ([design.md](design.md)).
-5. Write `plan.md`: one-session tasks, each with `needs:` and a `gate:` under 600 s alone over its
-   module's build, named test and tests its writes reach. Lacking `docs/goals/modules.json`,
-   draft it by [modules.md](modules.md), committed with the plan; prefer derived gates to `gate:`
-   lines. Except with `modules`, when `full_gate` already runs the milestone's e2e with the same assertions and same build,
-   give `e2e` the same command: one receipt serves both. Time its `gate` once; `goal.py lint` passes.
-6. Ask at most five `- Q:` lines under Parked; answers become Decisions.
-7. The other vendor reviews design, then plan; resolve findings there.
-8. Push, merge, deploy and publish require explicit founder authorization.
-9. Only the founder tags `goal/<id>/approved`, or tells the chief to.
+3. Send a [scout](roles.md) for files, patterns, tests.
+4. Write [`design.md`](design.md) unless `touches:` is `none`.
+5. Write `plan.md`, each task's `gate:` under 600 s alone over its module's build, named test and
+   tests its writes reach. Draft a missing `docs/goals/modules.json` by [modules.md](modules.md),
+   committed with the plan; prefer derived gates. Except with `modules`, when `full_gate` already runs
+   the milestone's e2e with same assertions and same build, give `e2e` the same command: one
+   receipt serves both. Time its `gate` once; `goal.py lint` passes.
+6. Unsettled choices: Decisions, or at most five Parked `- Q:` lines; answers become Decisions.
+7. The other vendor reviews the plan, with the design, once; resolve findings there.
+8. Push, merge, deploy and publish require explicit founder authorization;
+   only the founder tags `goal/<id>/approved`, or orders it.
+
+**Small changes.** A change only to `README.md` or Markdown under `docs/`, outside `docs/goals/`, is no
+goal: `docs.py lint`, `docs.py links`, the guard, and a PR on the founder's word. A goal of at most two
+tasks with `touches: [none]`, no `design.md` and an approved commit adding only its own pages takes the
+two-line spec and no plan review.
 
 ## Chief's planning rules
 
 MUST
-- Cut each task to one session: `writes`, `tests-may-change`, `reads:` as `path#anchor` identifiers including the pattern to copy, one named test; fresh sessions restart from the plan alone.
-- Write each criterion as human-verifiable behaviour, instanced by a task's named test.
-- State what each builder must not do: widen scope, touch other tests, add configuration or dependencies.
-- Put every magic value, signature, path and test name in the task text; packets carry identifiers, not text.
-- Resolve spec, design and plan contradictions before dispatch; an unsettled choice is a Decisions or `- Q:` line.
-- Hand the reviewer the diff and criteria, never the builder's report; run the gate yourself.
-- Give a milestone that changes what the repository ships a last task writing `README.md`'s Current state.
+- One session per task: `writes`, `tests-may-change`, `reads:` as `path#anchor` including the pattern to copy, one named test; restarts need only the plan.
+- Give `needs:` only where a task reads or writes what an earlier task writes.
+- Each criterion: human-verifiable behaviour, instanced by a task's named test.
+- Forbid builders wider scope, other tests, new configuration or dependencies.
+- Put every magic value, signature, path and test name in the task, only identifiers in packets.
+- Resolve spec, design and plan contradictions before dispatch.
+- Hand reviewers the diff and criteria, never builders' reports; run gates yourself.
+- Give milestones changing what the repository ships a last task writing `README.md`'s Current state.
 
 SHOULD
-- Give a needed refactor its own earlier task.
-- Over-explain user-visible effects; under-specify the incidental.
+- Give needed refactors an earlier task; over-explain user-visible effects; under-specify incidentals.
 
 AVOID
-- "Consider several approaches", "be thorough", "double-check", or verification beyond the named gate.
+- "Consider several approaches", "be thorough", "double-check", verification beyond the named gate.
 
 ## Templates
 
-`spec.md`, at most 400 words, or `What changes for the user: nothing` and the criteria as tests:
+`spec.md`, at most 400 words, or `What changes for the user: nothing` and criteria as tests:
 
-```
-# <id> spec: <title>
-**Users and problem.** <who; what fails today>
-**What changes for the user.** <the visible difference>
-**Acceptance criteria.**
-- AC1 WHEN <event> THE SYSTEM SHALL <behaviour>.
-**Non-goals.** <out of scope>
-**Constraints.** <stack, data, privacy>
-```
+    # <id> spec: <title>
+    **Users and problem.**
+    **What changes for the user.**
+    **Acceptance criteria.**
+    - AC1 WHEN <event> THE SYSTEM SHALL <behaviour>.
+    **Non-goals.**
+    **Constraints.** <stack, data, privacy>
 
-`design.md`: `## Structure`, `## Interfaces`, `## Data touched`, `## Smallest change`,
-`## Rejected options`.
-
-Declare [test migrations](test-migrations.md) before approval. Frontmatter, layout, README and records: [repository.md](repository.md).
+Declare [test migrations](test-migrations.md) before approval. Frontmatter, layout, README, records: [repository.md](repository.md).
