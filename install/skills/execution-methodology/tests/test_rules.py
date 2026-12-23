@@ -204,7 +204,8 @@ class FilesAndNames(unittest.TestCase):
             ("December gate time", ("58.8 h", "18.4 h", "21.5 h", "10.5 h", "8.3 h", "31 s", "25 h",
                                     "have no December figure")),
             ("December roles", ("2026-12-01 to 2026-12-23", "27", "41.8 min", "55.0k", "6.39M", "84", "7.7 min",
-                                "12.8k", "4.09M", "20", "0.6 min", "cannot be compared for quality")),
+                                "12.8k", "4.09M", "20", "0.6 min",
+                                "| Claude reviewer | 1 |", "| Claude scout | none |", "cannot be compared for quality")),
         ):
             section = " ".join(measured.split(f"\n## 2026-12-23 — {heading}", 1)[1].split("\n## ", 1)[0].split())
             for figure in figures:
