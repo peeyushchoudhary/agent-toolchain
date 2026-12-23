@@ -61,6 +61,11 @@ and Git metadata. A busy slot prints `gate: waiting for the heavy slot`; **the c
 runs**. Run it in the background where the harness limits command time, and inspect a holder that
 seems stuck. The timeline's timing is illustrative.
 
+When a milestone's full gate already runs its end-to-end suite, one receipt serves both. Work that
+is not converging is parked with one founder decision. Every dispatched role runs a pinned model at
+a stated effort, listed in the [role guide](install/skills/execution-methodology/references/roles.md).
+Whether these save time is not yet measured; the weekly comparison tracks it.
+
 Use the private report to review heavy-slot waits and possible repeat checks. Audit linked
 worktrees and preview one retirement after integration. Retirement keeps legacy checkouts without
 a registration marker. If one linked worktree contains another, it keeps both.

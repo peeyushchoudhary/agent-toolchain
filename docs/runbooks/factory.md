@@ -243,6 +243,19 @@ runtime. A `--heavy-lock` run records its wait from asking for the slot to admis
 A check without that row has no recorded wait; the report leaves it out, never counts it as zero.
 Missing waiting time is unknown. Load readings cannot supply it.
 
+The waiting lock, shared receipt and stop rule
+([D45](../decisions/decisions.md#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15))
+are compared over the next five closed goals against the
+[December gate time](../product/measurements.md#2026-12-23--december-gate-time-s-15): `wait_s` from
+the `wait` rows, repeated passing gates, hours from the last tick to DONE, and defects found after
+merge, which must not rise. The role settings
+([D46](../decisions/decisions.md#d46--a-current-model-and-a-stated-effort-for-every-role-s-15)) are
+compared over the next ten Claude builds against the
+[December roles](../product/measurements.md#2026-12-23--december-roles-s-15): minutes, output tokens
+and rounds per task. If more than two of the ten need a second round because the work was wrong or
+incomplete, the Claude builder returns to `high`. The harnesses' tasks differ, so compare each with
+its own December figures, never with the other. Claim no saving before each set is measured.
+
 From a selected checkout, review its goal's private rolling report. The default window is seven
 days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML
 to ignored local storage. The report uses the same inclusive UTC cutoff for all its sections.

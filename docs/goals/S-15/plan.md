@@ -91,7 +91,7 @@ move to it, and so do the exact tables in `test_codex_agent_toml_parses_with_exa
 file, and fails when a file states none. Extend `test_all_role_pins_match_the_guide_and_codex_commands` so `codex.md` must also carry
 `--model <model> --effort <effort>` from the Claude reviewer file. No alias, fallback, environment variable or new option.
 
-### [ ] T5 — Record the decision and the measurements to compare against
+### [x] T5 — Record the decision and the measurements to compare against
 writes: docs/decisions/decisions.md, docs/product/measurements.md, docs/runbooks/factory.md, docs/architecture/methodology.md, README.md, docs/README.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 needs: T4
@@ -129,5 +129,6 @@ sections carry their date and figures, and the runbook names what to compare. Cl
 - 2026-12-23 T2: the queue's assertions go with it; an ordinary receipt now feeds the rehearsal's report, whose wait counts must match the recorded wait rows (default).
 - 2026-12-23 T3: S-14's shorter phrasings make room under the word ceilings, with every rule kept (default).
 - 2026-12-23 T4: the reviewer command's test is renamed with its pin; the effort test reads only backticked levels, so a cell with none fails (default).
+- 2026-12-23 T5: D43 gains the index row it lacked, and the role figures are medians per run (default).
 
 ## Parked

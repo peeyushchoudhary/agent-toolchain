@@ -169,3 +169,41 @@ It predates T4/T5 and cannot establish the final milestone's evidence.
 Final close receipts/logs stay ignored under `.runs/` and in the PR packet; tracked measurements
 are not edited after those receipts. No installed parity, authenticated provider behavior,
 merge, publication or release was established by these local checks.
+
+## 2026-12-23 — December gate time (S-15)
+
+One product repository, unnamed, over the ten days to 2026-12-23, from its gate logs and
+`.runs/<id>/checks.jsonl`. The baseline for [D45](../decisions/decisions.md#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15).
+
+| Full gates and browser suites | Hours |
+|---|---|
+| Final passing full gates | 18.4 h |
+| Browser suites repeating tests the full gate had run | 21.5 h |
+| Passing full gates replaced after review | 10.5 h |
+| Failed full gates | 8.3 h |
+| Total | 58.8 h |
+
+- The S-13 job queue ran one 31 s job in all.
+- One task took 25 h with nothing accepted.
+
+The next five closed goals are compared against this as
+[the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement is claimed before then.
+
+## 2026-12-23 — December roles (S-15)
+
+Dispatched roles from 2026-12-01 to 2026-12-23, from local transcripts, projects unnamed.
+Minutes, output tokens and cached input are medians per run. The baseline for
+[D46](../decisions/decisions.md#d46--a-current-model-and-a-stated-effort-for-every-role-s-15).
+
+| Role | Runs | Minutes | Output tokens | Cached input |
+|---|---|---|---|---|
+| Claude builder, Opus 5.5 at `high` | 27 | 41.8 min | 55.0k | 6.39M |
+| Codex builder | 84 | 7.7 min | 12.8k | 4.09M |
+| Codex scout | 20 | 0.6 min | | |
+| Claude reviewer | 1 | | | |
+| Claude scout | none | | | |
+
+The harnesses' tasks differ, so these runs show where time goes; the harnesses cannot be compared
+for quality. The next ten Claude builds are compared against this on minutes, output tokens and
+rounds per task, as [the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement
+is claimed before then.

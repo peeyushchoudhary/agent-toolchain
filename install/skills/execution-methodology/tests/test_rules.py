@@ -187,6 +187,34 @@ class FilesAndNames(unittest.TestCase):
                       "without one it removes them with no edit warning"):
             self.assertIn(words, rule)
 
+    def test_the_december_comparison_is_recorded(self):
+        # S-15 (D45, D46): both decisions are indexed, D43 and D44 are marked, and the December figures and comparisons are recorded.
+        rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| [D4")}
+        for decision in ("D45", "D46"):
+            with self.subTest(indexed=decision):
+                self.assertIn(f"(#{decision.lower()}--", rows[f"| [{decision}"])
+                self.assertIn("standing", rows[f"| [{decision}"])
+        self.assertIn("Claude pins amended by D46", rows["| [D43"])
+        for words in ("standing for usage", "worktree", "queue and session tool superseded by D45"):
+            self.assertIn(words, rows["| [D44"])
+        measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
+        for heading, figures in (
+            ("December gate time", ("58.8 h", "18.4 h", "21.5 h", "10.5 h", "8.3 h", "31 s", "25 h")),
+            ("December roles", ("2026-12-01 to 2026-12-23", "27", "41.8 min", "55.0k", "6.39M", "84", "7.7 min",
+                                "12.8k", "4.09M", "20", "0.6 min", "cannot be compared for quality")),
+        ):
+            section = " ".join(measured.split(f"\n## 2026-12-23 — {heading}", 1)[1].split("\n## ", 1)[0].split())
+            for figure in figures:
+                with self.subTest(section=heading, figure=figure):
+                    self.assertIn(figure, section)
+        weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
+        for words in ("next five closed goals", "`wait_s`", "repeated passing gates", "hours from the last tick to DONE",
+                      "defects found after merge", "must not rise", "next ten Claude builds",
+                      "minutes, output tokens and rounds per task"):
+            with self.subTest(required=words):
+                self.assertIn(words, weekly)
+
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)
