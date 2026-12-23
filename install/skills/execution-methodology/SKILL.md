@@ -31,9 +31,9 @@ Across projects or for releases, load [references/factory.md](references/factory
 5. Run the task's gate yourself: its `gate:`, the modules `goal.py next` names (`--modules a,b`),
    or the plan's, one check at a time: `gate.py check --goal <id> --cmd "<gate>"`. Red returns to a builder with output.
    Park, with one founder decision (split, re-scope or drop), a task after three rounds without its `[Tn]`
-   commit (one builder dispatch or chief repair each), 8 hours after its first dispatch without it, checked
-   while waiting too, or once its `writes` more than doubles after approval, and a goal that waits only on
-   something external. A message ending a turn states each open task's rounds and hours.
+   commit (one builder dispatch or chief repair each), 8 active hours without it (waits excluded), checked
+   mid-build too, or once its `writes` more than doubles after approval, and a goal that waits only on
+   something external. A message ending a turn states each open task's rounds and active hours.
 6. Scan the diff for private facts: names, home paths, emails, secrets.
 7. Commit `[Tn] <title>` with the tick and one Decisions line per default.
 8. Where the full gate takes ≤600 s, every third task commit start `gate.py receipt --name

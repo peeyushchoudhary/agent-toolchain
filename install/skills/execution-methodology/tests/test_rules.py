@@ -408,12 +408,13 @@ class Loop(unittest.TestCase):
         self.assertIn("widening `writes` outside `protected` to at most double", flat(ENTRY))
         self.assertIn("one builder per task at a time", flat(ROLES))
 
-    def test_a_task_parks_eight_hours_after_its_first_dispatch(self):
-        # S-18, AC4: the third limit is elapsed time, read while waiting too, and every turn's last message shows it.
+    def test_a_task_parks_after_eight_active_hours(self):
+        # S-18, AC4: the third limit is active work, never waiting, read mid-build too, and every turn's last message shows it.
         step = loop_step(5)
-        for words in ("8 hours after its first dispatch without it, checked while waiting too",
-                      "states each open task's rounds and hours"):
+        for words in ("8 active hours without it (waits excluded), checked mid-build too",
+                      "states each open task's rounds and active hours"):
             self.assertIn(words, step)
+        self.assertNotIn("first dispatch", step)  # clock time would park a task that only waited
 
     def test_at_most_four_builders_run_at_once(self):
         self.assertIn("four builders", loop_step(3))
