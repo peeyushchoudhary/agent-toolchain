@@ -111,7 +111,8 @@ class FilesAndNames(unittest.TestCase):
         self.assertIn("docs/goals/<id>/plan.md", frontmatter(ENTRY)["description"])
         text = flat(FACTORY)
         for words in ("portfolio", "--heavy-lock", "gate: waiting for the heavy slot", "two minutes", "launch",
-                      "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE"):
+                      "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE",
+                      "Never clear `AGENTIC_FACTORY_HEAVY` inside a check", "Stop a gate together with its command"):
             with self.subTest(required=words):
                 self.assertIn(words, text)
         runbook = REPO / "docs" / "runbooks" / "factory.md"
@@ -129,7 +130,8 @@ class FilesAndNames(unittest.TestCase):
         self.assertEqual(record["mode"], "first")
         for words in ("shared", "per checkout", "unknown", "duration_s", "partial adoption",
                       "keep", "adjust", "revert", "authorized", "false", "founder", "hypothetical",
-                      "--guard", "Exit 1", "Exit 2", "waiting for the heavy slot", "seems stuck"):
+                      "--guard", "Exit 1", "Exit 2", "waiting for the heavy slot", "seems stuck",
+                      "Never clear `AGENTIC_FACTORY_HEAVY` inside a check", "Stop a gate together with its command"):
             with self.subTest(required=words):
                 self.assertIn(words, " ".join(text.split()))
         for path in (ENTRY, CLOSE, PLANNING, REPO / "README.md", REPO / "AGENTS.md",
@@ -139,26 +141,25 @@ class FilesAndNames(unittest.TestCase):
 
     def test_surviving_children_are_checked_after_abnormal_exit(self):
         # S-15: every page on the heavy lock keeps the surviving-child check before heavy work reruns.
-        for path in (REPO / "docs" / "runbooks" / "factory.md", REPO / "docs" / "architecture" / "methodology.md",
+        for path in (FACTORY, REPO / "docs" / "runbooks" / "factory.md", REPO / "docs" / "architecture" / "methodology.md",
                      REPO / "docs" / "product" / "features" / "portfolio.md"):
             with self.subTest(file=path.relative_to(REPO).as_posix()):
                 self.assertIn("Check a holder's surviving children after an abnormal exit before rerunning heavy work",
                               flat(path))
 
-    def test_session_factory_operating_contract(self):
+    def test_the_shared_lock_is_one_stable_absolute_regular_file(self):
+        # S-15: the installed reference keeps the lock file's identity rule.
+        self.assertIn("`--heavy-lock FILE`, one stable absolute regular file outside checkouts and Git metadata",
+                      flat(FACTORY))
+
+    def test_factory_operating_contract(self):
         runbook = REPO / "docs" / "runbooks" / "factory.md"
         readme = REPO / "README.md"
         self.assertEqual(len(re.findall(r"^## ", readme.read_text(encoding="utf-8"), re.M)), 7)
         for path, required in (
-            (readme, ("jobs.py", "session.py", "report.py", "workspaces.py")),
-            (FACTORY, ("factory_submit", "factory_status", "factory_wait", "reconnect",
-                       "jobs.py acknowledge", "surviving children", "workspaces.py audit",
-                       "--apply --idle", "ignored", "branches", "report.py", "unknown")),
-            (runbook, ("HEAD^{tree}", "session.py", "--kind check", "--cmd=",
-                       "factory_submit", "factory_status", "factory_wait", "0–60",
-                       "jobs.py", "acknowledge", "surviving children", "current",
-                       "release", "normal", "sample", "FIFO", "no preemption",
-                       "cost --json", "--days 7", "cached input", "tokens", "null",
+            (readme, ("report.py", "workspaces.py")),
+            (FACTORY, ("workspaces.py audit", "--apply --idle", "ignored", "branches", "report.py", "unknown")),
+            (runbook, ("cost --json", "--days 7", "cached input", "tokens", "null",
                        "nested checks", "full_gate", "e2e", "migration proofs",
                        "workspaces.py", "retire --goal", "--apply --idle", "retire: retained")),
         ):
@@ -166,6 +167,25 @@ class FilesAndNames(unittest.TestCase):
             for words in required:
                 with self.subTest(file=path, required=words):
                     self.assertIn(words, text)
+        # The job queue and session tool are gone (S-15); only install.sh's list names them, to remove them.
+        removed = re.compile(r"(?<![\w-])(?:jobs|session)\.py\b")
+        listed = 'RETIRED_SCRIPTS="scripts/jobs.py scripts/session.py"'
+        files = subprocess.run(["git", "ls-files", "-z", "--", "install"], cwd=REPO, capture_output=True,
+                               text=True, check=True).stdout.split("\0")
+        shipped = [REPO / f for f in files if f and "tests" not in Path(f).parts and (REPO / f).is_file()]
+        self.assertIn(REPO / "install" / "install.sh", shipped)
+        for path in shipped:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            with self.subTest(shipped=path.relative_to(REPO).as_posix()):
+                self.assertEqual([l for l in lines if removed.search(l)],
+                                 [listed] if path.name == "install.sh" else [])
+
+    def test_edit_warnings_need_an_install_record(self):
+        # S-15: without an install record the retired scripts go with no edit warning.
+        rule = sentence(REPO / "install" / "README.md", "`RETIRED_SCRIPTS`")
+        for words in ("with an install record it names a copy edited in place",
+                      "without one it removes them with no edit warning"):
+            self.assertIn(words, rule)
 
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]

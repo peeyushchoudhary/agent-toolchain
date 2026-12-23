@@ -45,7 +45,7 @@ def retire_list() -> dict[str, list[str] | str]:
     text = SCRIPT.read_text(encoding="utf-8")
     block = text.split("# BEGIN retire-v5 list", 1)[1].split("# END retire-v5 list", 1)[0]
     names = ("RETIRED_SKILLS", "RETIRED_PERSONAS", "RETIRED_HOOKS", "RETIRED_FILES", "GENERATED_MARK",
-             "RETIRED_HOOK_NEEDLES")
+             "RETIRED_HOOK_NEEDLES", "RETIRED_SCRIPTS")
     out = subprocess.run(["bash", "-c", block + "".join(f'\nprintf "%s\\0" "${n}"' for n in names)],
                          capture_output=True, text=True, check=True).stdout.split("\0")
     lists = {n: v.split() for n, v in zip(names, out)}
@@ -198,6 +198,60 @@ class InPlaceEditTest(InstallCase):
         self.install()
         self.install("--uninstall")
         self.assertFalse((self.claude / "skills" / f".{SKILL}.installed").exists())
+
+    def test_upgrade_removes_jobs_and_session_from_both_harnesses(self):
+        retired = retire_list()["RETIRED_SCRIPTS"]
+        self.assertEqual(retired, ["scripts/jobs.py", "scripts/session.py"])
+        previous = self.home / "previous"   # the previous package: this one plus the two scripts
+        shutil.copytree(INSTALL, previous, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        for rel in retired:
+            self.write(previous / "skills" / SKILL / rel, f"# the previous package's {rel}\n")
+        r = subprocess.run(["bash", str(previous / "install.sh")], env=self.env, capture_output=True, text=True,
+                           cwd=self.home)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        mine = {}
+        for root in (self.claude, self.codex):
+            for rel in retired:
+                self.assertTrue((root / "skills" / SKILL / rel).is_file(), root / rel)
+            mine[root] = self.write(root / "skills" / SKILL / "scripts" / "my_local_tool.py", "mine\n")
+        edited = self.claude / "skills" / SKILL / retired[0]
+        edited.write_text(edited.read_text(encoding="utf-8") + "# patched in place\n", encoding="utf-8")
+        out = self.install().stdout
+        self.assertIn(f"warning: {edited} was edited in place since the last install; it is retired, "
+                      "so this install removes it", out)
+        self.assertEqual(out.count("edited in place"), 1, out)
+        for root in (self.claude, self.codex):
+            for rel in retired:
+                gone = root / "skills" / SKILL / rel
+                self.assertFalse(gone.exists(), gone)
+                self.assertIn(f"removed {gone} (retired)", out)
+            self.assertEqual(mine[root].read_text(encoding="utf-8"), "mine\n")
+            self.assertIn(f"kept {mine[root]} (not in this package)", out)
+        self.assertNotIn("(retired)", self.install().stdout)
+
+    def test_upgrade_without_manifest_leaves_no_retired_tools(self):
+        retired = retire_list()["RETIRED_SCRIPTS"]
+        self.install()
+        for root in (self.claude, self.codex):
+            (root / "skills" / f".{SKILL}.installed").unlink()
+            for rel in retired:
+                self.write(root / "skills" / SKILL / rel, "# an earlier package's copy\n")
+        before = snapshot(self.home)
+        dry = self.install("--dry-run").stdout
+        self.assertEqual(snapshot(self.home), before)
+        self.assertEqual({l.strip() for l in dry.splitlines() if "(retired)" in l},
+                         {f"would: remove {root / 'skills' / SKILL / rel} (retired)"
+                          for root in (self.claude, self.codex) for rel in retired})
+        out = self.install().stdout
+        self.assertNotIn("edited in place", out)
+        for root in (self.claude, self.codex):
+            for rel in retired:
+                self.assertFalse((root / "skills" / SKILL / rel).exists(), root / rel)
+            self.assertTrue((root / "skills" / f".{SKILL}.installed").is_file(), root)
+        first = snapshot(self.home)
+        second = self.install().stdout
+        self.assertEqual(snapshot(self.home), first)
+        self.assertNotIn("(retired)", second)
 
 
 class UninstallTest(InstallCase):

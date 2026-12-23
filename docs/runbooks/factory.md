@@ -119,7 +119,7 @@ python3 -B "$factory_scripts/workspaces.py" retire --goal G-1 \
 ```
 
 `retire: eligible (preview)` means the current checks passed. Before applying, confirm that no
-session, job or child is using the target. Run the same command with `--apply --idle` before `--`
+session or child is using the target. Run the same command with `--apply --idle` before `--`
 to attest idleness and repeat every check. The tool verifies a unique ownership record matching
 path, HEAD and branch, and requires the target HEAD to be an ancestor of the integrating HEAD.
 For staged-only work, every changed index entry, including deletions, must match the integrated
@@ -172,57 +172,6 @@ Keep required full samples, retries, E2E, migration proofs and review.
 The lock coordinates participating processes only. If a holder seems stuck, inspect it and its
 children before stopping anything. Check a holder's surviving children after an abnormal exit before rerunning heavy work.
 Never unlink or replace the lock file while it is in use.
-
-### Session-bound checks
-
-For queued work, use the same `factory_state` for all participating projects. It must be an
-existing, user-owned mode 0700 directory with trusted parents, no symlinks and an absolute
-path outside all checkouts and Git metadata. The queue uses its `heavy.lock`, so there is still
-one participating heavy slot. At a job boundary release outranks normal, then sample.
-Within a class, the least recently admitted waiting repository goes next, with FIFO within each
-repository and class. There is no preemption or fairness guarantee against higher priorities
-or direct lock callers.
-
-From the intended clean checkout, give a local MCP stdio client this launch command and use
-that checkout as its working directory. Set `factory_gate` to the trusted literal gate command
-from the plan before launching. Keep the binding in private local notes.
-
-```bash
-factory_tree="$(git rev-parse 'HEAD^{tree}')"
-python3 -B "$factory_scripts/session.py" --state "${factory_state:?}" \
-  --goal G-1 --session local-1 --job check-1 --tree "${factory_tree:?}" \
-  --kind check --cmd="${factory_gate:?}" --priority normal
-```
-
-A binding fixes the repository, checkout, goal, session, job, full tree, command, kind, priority
-and optional `--work` key. Launch it explicitly for one intended command. The client sends no
-command in a tool call. Inspect raw logs locally in `.runs/`. Keep the checkout exclusively for the job. Use ordinary checks in your
-other worktree while it waits. The same binding is available synchronously via `jobs.py run`.
-Kinds `full_gate` and `e2e` record named receipts for literal commands. Use direct `gate.py` for
-focused edits, modules, baselines, custom options and recovery checks.
-
-After the MCP client initializes, call `factory_submit` without arguments. An identical
-submission returns the existing job. Use `factory_status` without arguments or `factory_wait`
-with integer `seconds` from 0–60. After disconnect, relaunch from the same checkout with the
-original binding, including the original tree and job ID, and use status or wait again. The
-accepted worker can finish after disconnect. Use a fresh job ID for a new attempt. A timeout
-can return a pending job. Verify `passed` with `current` true and inspect the required exact-tree
-gate evidence in `.runs/` before relying on it. A stale result is historical only. If submission
-returns an error, check status before trying again. `missing` means there is no recorded job for
-that binding.
-
-If a running job is interrupted, check for surviving children and confirm the worker and its
-descendants have stopped before acknowledging. Queued successors wait for acknowledgement.
-From any remaining checkout of the same repository, use the interrupted job's original IDs.
-
-```bash
-python3 -B "$factory_scripts/jobs.py" acknowledge --state "${factory_state:?}" \
-  --goal G-1 --session local-1 --job check-1
-```
-
-A stopped waiter needs no acknowledgement. Interruption never replays the job. Inspect the
-local evidence, restore a clean checkout and explicitly bind a new attempt if needed. Keep
-the stable lock and existing evidence during recovery.
 
 ## First launch and updates
 
@@ -290,24 +239,23 @@ park hazardous recovery that lacks authority or a safe rehearsal. Retain observa
 
 Use the first week of actual use as baseline. Keep private notes per project with adoption state,
 accepted milestones, repairs, founder effort and heavy-check waiting. Gate `duration_s` measures
-runtime. Waiting starts when ready work is deferred and ends at admission. Record those timestamps
-separately. Missing waiting time is unknown, never zero. Load readings cannot supply it.
+runtime. A `--heavy-lock` run records its wait from asking for the slot to admission in a `wait` row.
+A check without that row has no recorded wait; the report leaves it out, never counts it as zero.
+Missing waiting time is unknown. Load readings cannot supply it.
 
 From a selected checkout, review its goal's private rolling report. The default window is seven
 days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML
 to ignored local storage. The report uses the same inclusive UTC cutoff for all its sections.
 
 ```bash
-python3 -B "$factory_scripts/report.py" --state "${factory_state:?}" --goal G-1 --days 7 --html
+python3 -B "$factory_scripts/report.py" --goal G-1 --days 7 --html
 python3 -B "$factory_scripts/goal.py" cost --json --goal G-1
 ```
 
-Queue history covers this goal across linked worktrees and tracks wait and runtime separately
-in seconds, including measurement coverage, medians, p95, failures and incomplete jobs. Check
-history comes from this checkout and can include the same runs. Compare the two views separately.
-For possible repeats, inspect same-tree command digests and optional shared work keys. Give
-related invocations the same non-sensitive `--work` key when they cover the same nested checks.
-Confirm the overlap in private commands and gate logs. Keep required samples, retries, full_gate,
+Check history comes from this checkout's `.runs/<id>/checks.jsonl`. The report tracks heavy-slot
+wait and runtime separately in seconds, including measurement coverage, medians, p95 and failures.
+For possible repeats, inspect same-tree command digests, then confirm the overlap of nested checks
+in private commands and gate logs. Keep required samples, retries, full_gate,
 e2e, migration proofs and review even when nested checks overlap.
 
 The report's usage covers all goals across the repository's registered worktrees. `goal.py cost
@@ -344,8 +292,8 @@ observations support it, adjust it if evidence identifies a specific issue, or r
 raises repairs or founder effort. With sparse evidence keep observing. Fix serious regressions
 immediately. Unaffected projects continue their existing workflow.
 
-To revert optional coordination, let queued and active workers finish, then stop submitting jobs
-and supplying the direct lock option. Keep the lock, private state and all evidence. To revert
+To revert optional coordination, let active heavy checks finish, then stop supplying the lock
+option. Keep the lock, private state and all evidence. To revert
 instructions use the previous reviewed source, reconcile local edits, reinstall only with
 authorization and repeat parity and per-project checks. Do not overwrite
 modified harness files. Product release decisions remain separate from practice changes.

@@ -38,20 +38,7 @@ Where the harness limits command time, run a locked check in the background; ins
 seems stuck. Check a holder's surviving children after an abnormal exit before rerunning heavy work.
 Ordinary checks remain available. Required samples, retries, full gates and receipts retain their rules.
 
-`jobs.py` adds opt-in admission to the same single slot. A short scheduling lock protects the
-private ledger. At job boundaries release outranks normal and sample. Within a class the
-least recently admitted waiting repository goes first and each project is FIFO. Running
-jobs finish without preemption. Direct callers and higher priorities can delay queued work.
-Each job has a worker lease and binds repository, checkout, goal, session, job ID, tree and
-invocation. The worker checks the clean tree and tracked file identities at admission and
-before recording success. Tree drift and tracked edits, including an edit restored during
-the run, invalidate the result. A stopped running job blocks queued admission until an
-operator inspects descendants and acknowledges it.
-
-`session.py` exposes one explicit command binding over local MCP stdio. Accepted workers
-can outlive a connection. Status and bounded wait recover their private result using the
-original binding. The session label routes within the local user boundary. `report.py`
-keeps goal-scoped queue history separate from the current checkout's check history and
+`report.py` reads the current checkout's check history, where only heavy runs record a wait, and
 labels repository-wide token usage separately. A rolling window compares wait and runtime
 in seconds and same-tree digests flag possible repeats for inspection.
 

@@ -39,7 +39,7 @@ The ceiling on `references/factory.md` is 400 words and the queue text still fil
 two rules and their assertions in `test_rules.py` wait for T2. The runbook and other pages take them now. The
 README uses the SVG alone; delete the GIF. `jobs.py` still works until T2. Do not touch the queue sections or add options.
 
-### [ ] T2 — Remove the job queue and session tool
+### [x] T2 — Remove the job queue and session tool
 writes: install/install.sh, install/tests/test_install.py, install/skills/execution-methodology/scripts/jobs.py, install/skills/execution-methodology/scripts/session.py, install/skills/execution-methodology/scripts/report.py, install/skills/execution-methodology/scripts/gate.py, install/tests/test_jobs.py, install/tests/test_session.py, install/tests/test_report.py, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/references/factory.md, docs/goals/modules.json, docs/runbooks/factory.md, docs/runbooks/codex.md, docs/architecture/methodology.md, docs/product/prd.md, docs/product/features/portfolio.md, install/README.md, README.md
 tests-may-change: install/tests/test_install.py, install/tests/test_jobs.py, install/tests/test_session.py, install/tests/test_report.py, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/test_rules.py
 needs: T1
@@ -126,5 +126,6 @@ sections carry their date and figures, and the runbook names what to compare. Cl
   exact expectations and guide cell. R4 carries the close-receipt test, R5 the architecture page's builder cap, R6 drops deleted files
   from `reads:` (default).
 - 2026-12-23 T1: the two rules on cleared environments and killed gates are in the runbook now and join the factory reference in T2 (default).
+- 2026-12-23 T2: the queue's assertions go with it; an ordinary receipt now feeds the rehearsal's report, whose wait counts must match the recorded wait rows (default).
 
 ## Parked
