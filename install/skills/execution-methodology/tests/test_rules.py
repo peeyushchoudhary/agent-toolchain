@@ -456,6 +456,13 @@ class Close(unittest.TestCase):
             with self.subTest(evidence=path.name):
                 self.assertIn("recorded task gates are the evidence, since no milestone receipt exists yet", flat(path))
 
+    def test_fix_review_findings_preserve_sealed_verdict(self):
+        # S-16 R5: ticking a finding in a fix review would break its hash and lose its verdict and its count.
+        rule = sentence(CLOSE, "Never edit a fix review")
+        for words in ("fix", "commit", "review again"):
+            self.assertIn(words, rule)
+        self.assertIn("Never edit a fix review", flat(REPO / "docs" / "runbooks" / "codex.md"))
+
     def test_two_blocks_park_the_task(self):
         # S-16, AC5: like the three-round stop rule, two blocked fix reviews end in one founder decision.
         for path in (ENTRY, CLOSE, REPO / "docs" / "architecture" / "methodology.md"):

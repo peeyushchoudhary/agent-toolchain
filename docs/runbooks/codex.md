@@ -81,7 +81,8 @@ The `fix` stage reviews everything changed since the merge review, on a clean tr
 needs its PASS on HEAD's content whenever that differs in more than ticks, Decisions or Parked. Its
 packet, `fix-review-packet.md`, is optional context. It keeps one verdict per content in
 `.runs/<id>/fix-review-<key>.md`, beside the difference it judged, and prints how many BLOCK verdicts
-this merge review has. Exit 1 means a verdict already exists or the result was refused; exit 2 means
+this merge review has. Never edit a fix review, whose last line seals it: fix the findings, commit
+and review again. Exit 1 means a verdict already exists or the result was refused; exit 2 means
 there is nothing to review or a precondition failed.
 
 When Codex is the chief, the same
