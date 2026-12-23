@@ -54,7 +54,7 @@ Tests, in `test_rules.py` class `Close` unless said, each seen failing first:
 
 Change an existing assertion only where one of these wordings replaces the text it asserts, and say so in the report.
 
-### [ ] T2 — Small changes, one planning review, real dependencies, and what a reviewer may block on
+### [x] T2 — Small changes, one planning review, real dependencies, and what a reviewer may block on
 writes: install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/design.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 reads: docs/goals/S-18/spec.md, docs/goals/S-18/design.md#interfaces, install/skills/execution-methodology/references/planning.md, install/skills/execution-methodology/references/design.md, install/skills/execution-methodology/agents/reviewer.md, install/skills/execution-methodology/agents/reviewer.toml, install/skills/execution-methodology/tests/test_rules.py
@@ -109,5 +109,6 @@ founder approval`.
   pages. R10: the eight hours are checked while waiting. R11: the exception sits in the reviewer's class definition. R12, R13, R18:
   wording. R14 to R17, R21: pages, D29's row and `test_records.py` added. R19, R20: the follow-up rule and the installation exception dropped.
 - 2026-12-23 T1: one helper, section(), added to test_rules.py; SKILL.md and close.md shortened without loss of a rule to hold 961 and 400 words; the chief restored the removed-by line's full form (default).
+- 2026-12-23 T2: planning.md and the reviewer body shortened to hold 400 and 350 words; the design template's heading list moved to references/design.md and the spec template lost three hints (default).
 
 ## Parked

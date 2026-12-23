@@ -250,6 +250,12 @@ class FilesAndNames(unittest.TestCase):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)
 
+    def test_a_reviewer_does_not_block_on_a_dishonest_operator(self):
+        # S-18, AC6: the exception is part of the class definition, in both harnesses' files.
+        for path in (REVIEWER, REVIEWER.with_suffix(".toml")):
+            with self.subTest(file=path.name):
+                self.assertIn("Never BLOCKING: a defect only an operator forging, racing or corrupting", section(path, "MUST"))
+
     def test_the_builder_may_change_the_tests_the_plan_lists(self):
         text = BUILDER.read_text(encoding="utf-8")
         self.assertNotIn("leave every other test as it is", text)
@@ -603,6 +609,29 @@ class Planning(unittest.TestCase):
         for words in ("`full_gate` already runs the milestone's e2e", "same assertions", "same build",
                       "give `e2e` the same command"):
             self.assertIn(words, rule)
+
+    def test_small_changes_take_a_smaller_process(self):
+        # S-18, AC3: documentation needs no goal, and a small goal no design page or plan review.
+        text = flat(PLANNING)
+        for words in ("is no goal", "outside `docs/goals/`", "a PR on the founder's word", "at most two tasks",
+                      "no `design.md`", "an approved commit adding only its own pages",
+                      "the two-line spec and no plan review"):
+            with self.subTest(required=words):
+                self.assertIn(words, text)
+
+    def test_needs_marks_a_real_dependency(self):
+        # S-18, AC7
+        self.assertIn("only where a task reads or writes what an earlier task writes",
+                      section(PLANNING, "Chief's planning rules"))
+        self.assertNotIn("each with `needs:`", flat(PLANNING))
+
+    def test_one_review_covers_design_and_plan(self):
+        # S-18, AC5: the design is read at the plan stage, not in a review of its own.
+        step = re.search(r"^7\. (.*?)(?=^\d+\. )", PLANNING.read_text(encoding="utf-8"), re.M | re.S).group(1)
+        self.assertIn("reviews the plan, with the design, once", " ".join(step.split()))
+        review = section(DESIGN, "Design review")
+        self.assertIn("at the plan stage", review)
+        self.assertNotIn("before the plan review", review)
 
     def test_frozen_test_migration_contract_is_explicit(self):
         for path in (ENTRY, PLANNING, MODULES, CLOSE):
