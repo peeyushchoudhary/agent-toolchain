@@ -50,8 +50,8 @@ never missing. A receipt written before receipts carried `suites` is compared by
 Advisory: exit 0 when every suite is equal and no module is missing, 1 otherwise.
 
 Under a goal each run appends one line to `<runs>/<goal>/checks.jsonl`, and each command's last line is
-its budget line. Every record line and receipt carries load readings (`started_at`, `load_before`,
-`load_peak`, `cpus`) as diagnostics; no rule reads them. `--runs` names the `.runs` directory
+its budget line. Every receipt and every record line but a `wait` row carries load
+readings (`started_at`, `load_before`, `load_peak`, `cpus`) as diagnostics; no rule reads them. `--runs` names the `.runs` directory
 (default `<root>/.runs`), so a run in a linked worktree can record into the main checkout's.
 """
 from __future__ import annotations

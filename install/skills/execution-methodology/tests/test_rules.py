@@ -147,6 +147,11 @@ class FilesAndNames(unittest.TestCase):
                 self.assertIn("Check a holder's surviving children after an abnormal exit before rerunning heavy work",
                               flat(path))
 
+    def test_the_gate_help_excepts_wait_rows_from_load_readings(self):
+        # S-15 R7: a wait row carries wait_s and no load readings.
+        self.assertIn("Every receipt and every record line but a `wait` row carries load readings",
+                      flat(REPO / "install" / "skills" / "execution-methodology" / "scripts" / "gate.py"))
+
     def test_the_shared_lock_is_one_stable_absolute_regular_file(self):
         # S-15: the installed reference keeps the lock file's identity rule.
         self.assertIn("`--heavy-lock FILE`, one stable absolute regular file outside checkouts and Git metadata",
