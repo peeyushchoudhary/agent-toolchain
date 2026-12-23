@@ -24,7 +24,7 @@ branch without the `fix` stage or the new close order. No component is added.
   waits for its own parent until someone interrupts it. The slot belongs to the gate process: when that process alone is killed, the system
   frees the slot and a waiter starts, even if the killed gate's command still runs. Today's lock frees the slot the same way. Two
   heavy checks may then overlap, which costs time and can fail a check, but never records a result that did not happen. The runbook
-  states both: never clear the marker, and stop a gate together with its command.
+  and the factory reference state both: never clear the marker, and stop a gate together with its command.
 - **Wait record.** Once admitted, a `--heavy-lock` run of a goal appends one row to `checks.jsonl`: label `wait`, verdict
   `ADMITTED`, the command (null for a module run, which adds its selection), the tree and `wait_s` in seconds, 0 when the slot
   was free. Without the option there is no row.
@@ -76,7 +76,7 @@ retired scripts to remove, and edits one constant.
 
 - **Let the command inherit the lock**, so it outlives a killed gate. Any helper the command leaves running, such as a build daemon or
   device server, would then hold the slot for good and every waiter would hang.
-- **Find a nested holder by process ancestry.** More machinery for a call no project makes.
+- **Find a nested holder by process ancestry.** More machinery for a rare call that a stated rule covers.
 - **Repair the queue.** It needs a clean committed tree, while task gates run before the commit, and one tool process per command.
 - **Make waiting a second option beside DEFERRED.** Two behaviours, and sessions would keep their polling loops.
 - **Let a nested heavy check share the holder's slot.** Parallel, stale and mixed-lock cases can overlap or deadlock.
