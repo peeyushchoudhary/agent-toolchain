@@ -34,7 +34,7 @@ content. Never edit a fix review: fix, commit, review again. On proof or gate fa
 verdicts on one merge review, park the task with one founder decision: split, re-scope or drop.
 
 After DONE, branch push, PR, merge, tag pushes, deploy and publish each need
-explicit founder authorization. Then:
+explicit founder authorization:
 
 1. The PR head is the commit `done` passed.
 2. `gh pr merge <n> --merge`, with `--delete-branch` only
