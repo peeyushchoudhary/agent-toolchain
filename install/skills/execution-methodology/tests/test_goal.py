@@ -319,6 +319,13 @@ class TaskFieldTest(RepoCase):
         self.assertIn("Next: no ready task; T2 needs T1 (parked).", res.stdout)
         self.assertNotIn("close the milestone", res.stdout)
 
+    def test_resume_points_to_the_close_at_done(self):
+        # S-18, AC1: DONE starts the close, it does not end the chief's work.
+        res = self.repo.goal("resume")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("close by references/close.md", res.stdout)
+        self.assertNotIn("Stop when", res.stdout)
+
     def test_a_task_gate_is_parsed_and_shown(self):
         cmd = "python3 -m unittest -k 'a, b' tests/test_a.py # focused"
         self.repo.edit(PLAN, "writes: src/b/**, tests/**\n", f"writes: src/b/**, tests/**\ngate: {cmd}\n")

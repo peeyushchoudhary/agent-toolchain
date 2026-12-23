@@ -377,6 +377,13 @@ class Loop(unittest.TestCase):
         self.assertIn("widening `writes` outside `protected` to at most double", flat(ENTRY))
         self.assertIn("one builder per task at a time", flat(ROLES))
 
+    def test_a_task_parks_eight_hours_after_its_first_dispatch(self):
+        # S-18, AC4: the third limit is elapsed time, read while waiting too, and every turn's last message shows it.
+        step = loop_step(5)
+        for words in ("8 hours after its first dispatch without it, checked while waiting too",
+                      "states each open task's rounds and hours"):
+            self.assertIn(words, step)
+
     def test_at_most_four_builders_run_at_once(self):
         self.assertIn("four builders", loop_step(3))
 
@@ -401,6 +408,11 @@ class Loop(unittest.TestCase):
 
 def flat(path: Path) -> str:
     return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def section(path: Path, heading: str) -> str:
+    """The text under path's ## heading, its lines joined."""
+    return " ".join(path.read_text(encoding="utf-8").split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0].split())
 
 
 class Close(unittest.TestCase):
@@ -491,7 +503,7 @@ class Close(unittest.TestCase):
         # S-8 (D34), AC7: merge, tag the PR's head, push the tag, then remove what origin/main holds.
         text = flat(CLOSE)
         at = 0
-        for words in ("goal.py done", "`gh pr merge <n> --merge`", "`git tag goal/<id>/<milestone> <head>`",
+        for words in ("goal.py done", "`gh pr merge <n> --merge --match-head-commit <the commit done passed>`", "`git tag goal/<id>/<milestone> <head>`",
                       "`git push --atomic origin goal/<id>/approved goal/<id>/<milestone>`",
                       "`goal.py cleanup --goal <id> --apply`"):
             found = text.find(words, at)
@@ -523,6 +535,48 @@ class Close(unittest.TestCase):
     def test_the_loop_removes_the_builders_worktree_and_branch(self):
         # S-9, AC4: the chief removes a builder's branch with its worktree.
         self.assertIn("remove its worktree and branch after the commit", loop_step(4))
+
+    def test_a_standing_authorization_line_allows_the_merge(self):
+        # S-18, AC1: the founder's line in the root AGENTS.md is the word a finished goal's merge waits for.
+        text = flat(CLOSE)
+        for words in ('"Standing authorization: after DONE the chief pushes the goal branch, opens the PR, merges it and'
+                      ' pushes the goal\'s tags."', "wait for the founder's word",
+                      "Only the founder adds it, and only to a private repository",
+                      "deploy and publish need explicit founder authorization"):
+            self.assertIn(words, text)
+        self.assertIn("Pushes require explicit founder authorization", section(ENTRY, "Resuming"))
+
+    def test_standing_authorization_is_limited_to_the_completed_goal(self):
+        # S-18, AC1: the line covers the close of a goal that printed DONE; any other merge or push is parked.
+        self.assertIn("It covers that close only", flat(CLOSE))
+        for words in ("merge and any push the founder's word or a goal's standing authorization does not cover",
+                      "never request a grant"):
+            self.assertIn(words, section(ENTRY, "Authority"))
+
+    def test_standing_merge_requires_the_done_head(self):
+        # S-18, AC1: the merge is refused when the PR's head is not the commit done passed.
+        step = next(s for s in re.split(r"(?=\b\d\. )", flat(CLOSE)) if s.startswith("2. "))
+        self.assertIn("--match-head-commit", step)
+
+    def test_the_chief_resumes_the_next_approved_goal(self):
+        # S-18, AC2: a finished goal is followed by the next approved one, and no approval tag is placed unasked.
+        text = section(ENTRY, "Resuming")
+        for words in ("After a goal's last milestone closes",
+                      "resume the next goal holding an approval tag and an open milestone", "on its own branch",
+                      "with none, report and stop"):
+            self.assertIn(words, text)
+        self.assertIn("chief places it only when told", flat(ENTRY))
+
+    def test_proofs_are_called_only_when_declared(self):
+        # S-18, AC8
+        self.assertIn("where the goal declares test migrations", flat(CLOSE))
+
+    def test_the_design_is_reviewed_with_the_plan(self):
+        # S-18, AC5: one planning review, and none for a small goal.
+        self.assertNotRegex(ENTRY.read_text(encoding="utf-8"), r"(?m)^- \*\*design\*\*")
+        plan = section(ENTRY, "Review").split("- **plan**", 1)[1].split(" - **", 1)[0]
+        for words in ("with `design.md` when it exists", "none for a small goal"):
+            self.assertIn(words, plan)
 
 
 class Planning(unittest.TestCase):

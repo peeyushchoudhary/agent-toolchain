@@ -24,7 +24,7 @@ the reviewer body 350. Each task may shorten other sentences of the files it wri
 an existing test asserts (`test_rules.py`, `install/tests/test_records.py`). A builder that cannot fit a wording stops and reports; it
 does not raise a ceiling or drop a rule.
 
-### [ ] T1 — The chief merges where authorized, carries on, and parks a stuck task
+### [x] T1 — The chief merges where authorized, carries on, and parks a stuck task
 writes: install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/tests/test_goal.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/tests/test_goal.py
 reads: docs/goals/S-18/spec.md, docs/goals/S-18/design.md#interfaces, install/skills/execution-methodology/SKILL.md, install/skills/execution-methodology/references/close.md, install/skills/execution-methodology/scripts/goal.py, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/tests/test_goal.py
@@ -108,5 +108,6 @@ founder approval`.
   goal is resumed on its own branch after the last milestone. R8, R9: a small goal has no design and an approval commit holding only its
   pages. R10: the eight hours are checked while waiting. R11: the exception sits in the reviewer's class definition. R12, R13, R18:
   wording. R14 to R17, R21: pages, D29's row and `test_records.py` added. R19, R20: the follow-up rule and the installation exception dropped.
+- 2026-12-23 T1: one helper, section(), added to test_rules.py; SKILL.md and close.md shortened without loss of a rule to hold 961 and 400 words; the chief restored the removed-by line's full form (default).
 
 ## Parked

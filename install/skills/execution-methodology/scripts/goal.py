@@ -1228,7 +1228,7 @@ def cmd_resume(ctx, a):
     head = (f"Continue goal {ctx.goal}: {ctx.plan['meta'].get('title', '')}. Read {ctx.plan_rel} and the "
             f"execution-methodology skill. Next: {step}. "
             "Per task: work inside its writes, run the gate, commit as [Tn] with its tick; park [!] with a "
-            "Parked line when blocked. Stop when `goal.py done` prints DONE.\n"
+            "Parked line when blocked. When `goal.py done` prints DONE, close by references/close.md.\n"
             f"Outcome: {first}\n" + "\n".join(status_lines(ctx)))
     log = ctx.runs / "progress.md"
     tail = log.read_text().splitlines()[-20:] if log.is_file() else []
