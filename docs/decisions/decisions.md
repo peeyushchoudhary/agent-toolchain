@@ -1,5 +1,5 @@
 ---
-summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records private reporting and local worktree retirement; D45 replaces its queue with a waiting lock, D46 sets every role's current model and effort, and D47 puts the merge review before the full gate and reviews every later change.
+summary: Decision index and retained history. D29–D40 define local goal execution and evidence. Both D41 records remain, covering immutable-test migrations and reviewer effort. D42 names Agentic Factory and its local coordination and release preparation. D44 records private reporting and local worktree retirement; D45 replaces its queue with a waiting lock, D46 sets every role's current model and effort, D47 puts the merge review before the full gate and reviews every later change, and D48 lets a standing line authorize a goal's merge and sizes process to the change.
 read-when: Making or citing a decision, or asking why the methodology is the way it is
 covers: []
 last-verified: 2026-12-23
@@ -41,7 +41,7 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | D26 | 2026-08-25 | The vendored check reads the installer's preserve list | removed |
 | D27 | 2026-10-06 | Approved completion and technical recovery | removed |
 | D28 | 2026-10-08 | Review closure ends in fixes, not in grants | archived, never merged |
-| [D29](#d29--simplified-goal-execution-methodology-v7-one-look-per-artifact-a-mechanical-gate-two-touchpoints) | 2026-10-09 | Simplified goal execution (methodology v7) | standing; pilot clause amended by D30, ended by D35; its single review round amended by D47 for changes after the merge review |
+| [D29](#d29--simplified-goal-execution-methodology-v7-one-look-per-artifact-a-mechanical-gate-two-touchpoints) | 2026-10-09 | Simplified goal execution (methodology v7) | standing; pilot clause amended by D30, ended by D35; its single review round amended by D47 for changes after the merge review; its reviews and touchpoints amended by D48 |
 | [D30](#d30--methodology-v71-context-roles-and-planning-documents-s-2) | 2026-10-09 | Methodology v7.1: context, roles and planning documents (S-2) | standing |
 | [D31](#d31--the-skill-is-model-invocable-the-chief-is-the-root-session-never-a-subagent) | 2026-10-10 | The skill is model-invocable; the chief is the root session, never a subagent | standing |
 | [D32](#d32--methodology-v72-each-tasks-gate-chosen-at-planning-builders-dispatched-by-dependency-s-6) | 2026-10-13 | Methodology v7.2: each task's gate chosen at planning, builders dispatched by dependency (S-6) | standing |
@@ -54,12 +54,13 @@ at commit `7bf35e7`, D28 at `archive/v6-followups-2026-10-09`.
 | [D39](#d39--a-re-approval-pushes-the-moved-approval-tag-with-a-lease) | 2026-10-16 | A re-approval pushes the moved approval tag with a lease | standing; closes S-9's parked merge-review R1 |
 | [D40](#d40--a-full-gate-that-failed-only-on-named-tests-is-completed-by-rerunning-those-tests) | 2026-10-19 | A full gate that failed only on named tests is completed by rerunning those tests | standing; reverses the per-test rerun D33 rejected |
 | [D41](#d41--the-gpt-6-astra-reviewer-runs-at-medium-effort) | 2026-11-01 | The gpt-6-astra reviewer runs at medium effort | standing; amends D37's reviewer effort |
-| [D42](#d42--agentic-factory-keeps-local-development-and-release-authority-separate) | 2026-12-12 | Agentic Factory adds local coordination and release preparation | standing |
+| [D42](#d42--agentic-factory-keeps-local-development-and-release-authority-separate) | 2026-12-12 | Agentic Factory adds local coordination and release preparation | standing; its merge authority amended by D48 |
 | [D43](#d43--pin-the-current-model-in-each-factory-role) | 2026-12-12 | Pin the current model in each Factory role | standing; its Claude pins amended by D46 |
 | [D44](#d44--session-bound-checks-and-local-worktree-retirement) | 2026-12-13 | Session-bound checks and local worktree retirement | standing for usage, reporting and worktree retirement; its job queue and session tool superseded by D45 |
 | [D45](#d45--a-waiting-heavy-lock-one-shared-receipt-and-a-stop-rule-s-15) | 2026-12-23 | A waiting heavy lock, one shared receipt and a stop rule (S-15) | standing; supersedes D44's queue and session tool |
 | [D46](#d46--a-current-model-and-a-stated-effort-for-every-role-s-15) | 2026-12-23 | A current model and a stated effort for every role (S-15) | standing; amends D43's Claude pins |
-| [D47](#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16) | 2026-12-23 | The merge review before the full gate, and a review of every later change (S-16) | standing; amends D29's single review round |
+| [D47](#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16) | 2026-12-23 | The merge review before the full gate, and a review of every later change (S-16) | standing; amends D29's single review round; its stage list amended by D48 |
+| [D48](#d48--a-standing-merge-authorization-the-next-approved-goal-a-small-lane-and-an-eight-hour-stop-s-18) | 2026-12-23 | A standing merge authorization, the next approved goal, a small lane and an eight-hour stop (S-18) | standing; amends D29's reviews and touchpoints, D42's merge authority and D47's stage list |
 
 ---
 
@@ -825,3 +826,45 @@ away a passing one: 10.5 h in ten days in one product repository
 the review merged without an independent reader. The founder chose on 2026-12-23 that every code
 change after the merge review is reviewed. No saving is claimed until the next five closed goals
 under this order are compared ([weekly improvement](../runbooks/factory.md#weekly-improvement)).
+
+## D48 — A standing merge authorization, the next approved goal, a small lane and an eight-hour stop (S-18)
+
+**Chose:**
+- **Standing authorization.** After DONE the chief pushes the goal branch, opens the PR, merges exactly
+  the commit `done` passed and pushes the goal's tags unasked where the root `AGENTS.md` holds the
+  founder's line; without it the chief waits for the founder's word.
+- **Next goal.** After a goal's last milestone closes, the chief resumes the next goal holding an
+  approval tag and an open milestone, lowest id first, on its own branch, or reports and stops when
+  there is none.
+- **Small changes.** A change only to `README.md` or Markdown under `docs/`, outside `docs/goals/`,
+  is no goal, and a goal of at most two tasks with `touches: [none]`, no `design.md` and an approved
+  commit adding only its own pages takes the two-line spec and no plan review.
+- **Stuck task.** A task without its `[Tn]` commit 8 hours after its first dispatch is parked with one
+  founder decision, checked while waiting too, and a message ending a turn states each open task's
+  rounds and hours.
+- **One planning review.** The plan is reviewed once, with `design.md` when it exists.
+- **Reviewer scope.** A defect only an operator forging, racing or corrupting test fixtures, evidence
+  tooling or the chief's local records can trigger is never blocking.
+- **Dependencies.** `needs:` is given only where a task reads or writes what an earlier task writes.
+- **Proofs.** The close calls the migration proofs only where the goal declares test migrations.
+
+The authorization line is the founder's: only the founder adds it, and only to a private repository.
+It covers a goal's close and nothing else; deploy and publish always need explicit founder
+authorization, and the chief still places no approval tag unasked. This public repository has no such line.
+
+This amends D29's separate design review and its merge touchpoint, D42's rule that every merge needs
+the founder's word at the time, and D47's list of a design review among the stages. The merge review,
+the fix review, the full gate and what `goal.py done` checks stay as they are.
+
+**Over:** a `goal.py` check for the authorization line, mechanism for a rule the chief can read; a
+lane without merge review for small code goals, since that review has a record of real catches;
+letting the line cover documentation-only PRs, which have no DONE to bind it to; batching small
+follow-ups by rule, with no boundary for small enough; raising a word ceiling; and building the next
+goal during the previous full gate, which stacks goals that each pay a full close
+([design](../goals/S-18/design.md#rejected-options)).
+
+**Why:** from 12 to 23 December nothing ran for 104 of 238 h, chiefs stopped 112 times, goals that
+changed no code ran 15.3 h of gates, and one task ran 33 h with nothing accepted
+([measurement](../product/measurements.md#2026-12-23--idle-time-and-waits-s-18)). Most of the loss was
+waiting, not checking, so the waits go and the checks on code stay. No saving is claimed until the
+next five closed goals are compared ([weekly improvement](../runbooks/factory.md#weekly-improvement)).

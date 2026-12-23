@@ -51,7 +51,8 @@ If a model is unavailable, stop that dispatch and report it.
 
 Your own open Codex session is the chief; nothing launches or restarts it, and no hook keeps it
 going. Ask it to run the goal and it starts from `goal.py resume`, which prints the next task, the
-milestone state and the tail of `.runs/<id>/progress.md`; it stops when `goal.py done` prints DONE.
+milestone state and the tail of `.runs/<id>/progress.md`; when `goal.py done` prints DONE, it closes
+by [close.md](../../install/skills/execution-methodology/references/close.md).
 Pushes go through the guard's `pre-push` hook, which `git-hooks.sh` installs in each clone
 ([github.md](github.md#the-guard)). Each builder stages changes in its own worktree.
 
@@ -61,8 +62,8 @@ where Codex limits command time, run it in the background.
 
 ## Codex as the other vendor's reviewer
 
-When Claude is the chief, the design, plan, merge and fix reviews run through
-`goal.py review --chief claude --stage <design|plan|merge|fix>`, never a hand-built call. It sends the
+When Claude is the chief, the plan (with its design), merge and fix reviews run through
+`goal.py review --chief claude --stage <plan|merge|fix>`, never a hand-built call. It sends the
 [reviewer prompt](../../install/skills/execution-methodology/agents/reviewer.md) and the stage's
 packet to:
 

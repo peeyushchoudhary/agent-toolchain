@@ -74,7 +74,7 @@ Tests, in `test_rules.py` class `Planning` unless said, each seen failing first:
 - Class `FilesAndNames`, `test_a_reviewer_does_not_block_on_a_dishonest_operator`: `reviewer.md` and `reviewer.toml` each hold `Never
   BLOCKING: a defect only an operator forging, racing or corrupting` inside the MUST section, before `## SHOULD`.
 
-### [ ] T3 — Record the decision, the measured baseline and what to compare
+### [x] T3 — Record the decision, the measured baseline and what to compare
 writes: docs/decisions/decisions.md, docs/product/measurements.md, docs/product/prd.md, docs/architecture/methodology.md, docs/runbooks/factory.md, docs/runbooks/codex.md, README.md, docs/README.md, install/skills/execution-methodology/tests/test_rules.py
 tests-may-change: install/skills/execution-methodology/tests/test_rules.py
 reads: docs/goals/S-18/spec.md, docs/goals/S-18/design.md, docs/decisions/decisions.md#d47--the-merge-review-before-the-full-gate-and-a-review-of-every-later-change-s-16, docs/product/measurements.md, docs/product/prd.md, docs/architecture/methodology.md, docs/runbooks/factory.md#weekly-improvement, docs/runbooks/codex.md, README.md
@@ -110,5 +110,6 @@ founder approval`.
   wording. R14 to R17, R21: pages, D29's row and `test_records.py` added. R19, R20: the follow-up rule and the installation exception dropped.
 - 2026-12-23 T1: one helper, section(), added to test_rules.py; SKILL.md and close.md shortened without loss of a rule to hold 961 and 400 words; the chief restored the removed-by line's full form (default).
 - 2026-12-23 T2: planning.md and the reviewer body shortened to hold 400 and 350 words; the design template's heading list moved to references/design.md and the spec template lost three hints (default).
+- 2026-12-23 T3: last-verified dates left as the S-16 commits left them; the architecture summary reworded to stay within 120 words (default).
 
 ## Parked

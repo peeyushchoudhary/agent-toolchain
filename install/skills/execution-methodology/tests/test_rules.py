@@ -246,6 +246,26 @@ class FilesAndNames(unittest.TestCase):
                 self.assertIn(words, weekly)
         self.assertNotIn("the one DONE passed on", weekly)  # S-17: a goal closes on one tree per milestone
 
+    def test_the_flow_decision_is_recorded(self):
+        # S-18 (D48): the decision is indexed, D29, D42 and D47 are marked, and the idle baseline and the next comparison are recorded.
+        rows = {l.split("]", 1)[0]: l for l in (REPO / "docs" / "decisions" / "decisions.md").read_text(
+            encoding="utf-8").splitlines() if l.startswith("| [D")}
+        self.assertIn("(#d48--", rows.get("| [D48", ""))
+        self.assertIn("standing", rows["| [D48"])
+        for decision in ("D29", "D42", "D47"):
+            with self.subTest(amended=decision):
+                self.assertIn("amended by D48", rows[f"| [{decision}"])
+        measured = (REPO / "docs" / "product" / "measurements.md").read_text(encoding="utf-8")
+        section = " ".join(measured.split("\n## 2026-12-23 — Idle time and waits (S-18)", 1)[1].split("\n## ", 1)[0].split())
+        for figure in ("104 of 238 h", "| 112 |", "| 37 |", "| 10 |", "15.3 h", "33 h", "No improvement is claimed"):
+            with self.subTest(figure=figure):
+                self.assertIn(figure, section)
+        weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
+        for words in ("hours with nothing running", "chief stops by reason"):
+            with self.subTest(required=words):
+                self.assertIn(words, weekly)
+        self.assertNotIn("Review design and plan before founder approval", flat(REPO / "docs" / "product" / "prd.md"))
+
     def test_the_design_review_judges_against_the_spec(self):
         review = DESIGN.read_text(encoding="utf-8").split("## Design review", 1)[1]
         self.assertIn("`spec.md`", review)

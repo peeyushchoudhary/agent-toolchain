@@ -270,6 +270,13 @@ milestones closed on, which are the trees of its `goal/<id>/<milestone>` tags. T
 ran samples states their number beside the count. No command records a review's minutes, so note them privately when it runs; a missing note is
 unknown. Claim no saving before the five are measured.
 
+The waits and the small lane
+([D48](../decisions/decisions.md#d48--a-standing-merge-authorization-the-next-approved-goal-a-small-lane-and-an-eight-hour-stop-s-18))
+are compared over the next five closed goals against the
+[idle time and waits](../product/measurements.md#2026-12-23--idle-time-and-waits-s-18): hours with nothing running,
+chief stops by reason, and gate hours on goals that changed no code. No command records the first
+two, so note them privately; a missing note is unknown. Claim no saving before the five are measured.
+
 From a selected checkout, review its goal's private rolling report. The default window is seven
 days, and `--days` accepts integers from 1 to 365. Use JSON by default, or save the offline HTML
 to ignored local storage. The report uses the same inclusive UTC cutoff for all its sections.
