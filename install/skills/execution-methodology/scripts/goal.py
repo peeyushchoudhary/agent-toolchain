@@ -1625,15 +1625,17 @@ def fix_prompt(ctx, reviewed, head, out, context):
         subprocess.run(["git", "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color",
                         "--ignore-submodules=none", reviewed, head], cwd=ctx.root, stdout=fh).check_returncode()
     os.replace(tmp, diff)
+    commits = out.with_suffix(".commits")  # a path, like the diff: a long history cannot stop the call
+    tmp.write_text(git(ctx.root, "log", "--format=%h %s", f"{reviewed}..{head}") + "\n", encoding="utf-8")
+    os.replace(tmp, commits)
     checklist = Path(__file__).resolve().parent.parent / "references" / "security-checklist.md"
     touches = ctx.plan["meta"].get("touches") or []
     return "\n".join([
         f"Stage: fix. Review everything that changed since the merge review, {reviewed}..{head}.", "",
-        "Read each of these in full:", f"- the difference: {diff}", f"- the merge review: {ctx.runs / 'review.md'}",
+        "Read each of these in full:", f"- the difference: {diff}", f"- its commits: {commits}", f"- the merge review: {ctx.runs / 'review.md'}",
         *(f"- an earlier fix review ({verdict}): {path}" for path, verdict in fix_reviews(ctx, reviewed)),
         *([f"- the security checklist; answer each of its lines: {checklist}"]
           if any(t in touches for t in ("data", "auth", "external")) else []), "",
-        "Commits:", git(ctx.root, "log", "--format=%h %s", f"{reviewed}..{head}"), "",
         f"End the reviewer: line with `fix` and write exactly `reviewed: {head}`.",
         *(["", "Context from the chief, which does not change what is reviewed:", "", context] if context else [])])
 

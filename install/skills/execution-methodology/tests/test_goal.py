@@ -2051,8 +2051,9 @@ class FixReviewTest(ReviewerCase):
         self.assertLess(len(prompt), 20_000)
         for text in (str(diff), str(self.repo.path(".runs/F-9/review.md")), str(earlier),
                      str(GOAL.parents[1] / "references/security-checklist.md"), f"{reviewed}..{head}",
-                     f"{head[:7]}", "[T2] more beta", "The chief's context."):
+                     str(path.with_suffix(".commits")), "The chief's context."):
             self.assertIn(text, prompt)
+        self.assertRegex(path.with_suffix(".commits").read_text(), rf"(?m)^{head[:7]}\w* \[T2\] more beta$")
         self.assertIn(f"\nrange: {reviewed}..{head}\n", path.read_text())
         self.assertRowOk(8)
         moved = self.change("4")
@@ -2091,6 +2092,21 @@ class FixReviewTest(ReviewerCase):
         self.assertEqual(path.read_bytes(), before)
         self.assertEqual(list(path.parent.glob("*.damaged-*")), [])
         self.assertRow(8, "says BLOCK")
+
+    def test_large_commit_list_still_launches_fix_review(self):
+        self.repo.write("src/b/y.py", "B = 2\n")
+        self.repo.git("add", "-A")
+        message = self.bin / "message"
+        message.write_text("[T2] " + "x" * 3_000_000 + "\n")
+        self.repo.git("commit", "-q", "-F", str(message))
+        res = self.fix_stage()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        commits = self.key_path().with_suffix(".commits")
+        self.assertGreater(commits.stat().st_size, 3_000_000)
+        prompt = self.called()["argv"][-1]
+        self.assertLess(len(prompt), 20_000)
+        self.assertIn(str(commits), prompt)
+        self.assertRowOk(8)
 
     def test_a_closure_must_name_its_own_finding(self):
         self.repo.write("tests/test_a.py", self.repo.read("tests/test_a.py") + "\n")
