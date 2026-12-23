@@ -239,7 +239,8 @@ class FilesAndNames(unittest.TestCase):
             with self.subTest(figure=figure):
                 self.assertIn(figure, section)
         weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
-        for words in ("fix reviews per goal and their minutes", "passing full gates replaced after review, whose target is zero"):
+        for words in ("fix reviews per goal and their minutes", "passing full gates replaced after review, whose target is zero",
+                      "names no cause, so each counts"):
             with self.subTest(required=words):
                 self.assertIn(words, weekly)
 
