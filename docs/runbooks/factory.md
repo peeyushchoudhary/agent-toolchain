@@ -248,7 +248,8 @@ The waiting lock, shared receipt and stop rule
 are compared over the next five closed goals against the
 [December gate time](../product/measurements.md#2026-12-23--december-gate-time-s-15): `wait_s` from
 the `wait` rows, repeated passing gates, hours from the last tick to DONE, and defects found after
-merge, which must not rise. The role settings
+merge, which must not rise. The last two have no December figure, so the first of the five goals sets
+theirs; rounds per task are judged by the count below alone. The role settings
 ([D46](../decisions/decisions.md#d46--a-current-model-and-a-stated-effort-for-every-role-s-15)) are
 compared over the next ten Claude builds against the
 [December roles](../product/measurements.md#2026-12-23--december-roles-s-15): minutes, output tokens

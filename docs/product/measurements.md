@@ -185,6 +185,8 @@ One product repository, unnamed, over the ten days to 2026-12-23, from its gate 
 
 - The S-13 job queue ran one 31 s job in all.
 - One task took 25 h with nothing accepted.
+- Hours from the last tick to DONE, defects found after merge and rounds per task have no December
+  figure. The first goals and builds compared set theirs.
 
 The next five closed goals are compared against this as
 [the runbook](../runbooks/factory.md#weekly-improvement) says. No improvement is claimed before then.
