@@ -839,9 +839,10 @@ under this order are compared ([weekly improvement](../runbooks/factory.md#weekl
 - **Small changes.** A change only to `README.md` or Markdown under `docs/`, outside `docs/goals/`,
   is no goal, and a goal of at most two tasks with `touches: [none]`, no `design.md` and an approved
   commit adding only its own pages takes the two-line spec and no plan review.
-- **Stuck task.** A task without its `[Tn]` commit 8 hours after its first dispatch is parked with one
-  founder decision, checked while waiting too, and a message ending a turn states each open task's
-  rounds and hours.
+- **Stuck task.** A task without its `[Tn]` commit after 8 active hours is parked with one founder
+  decision, checked mid-build too, and a message ending a turn states each open task's rounds and
+  active hours. Active hours are builder, gate and repair time as the chief counts them, an estimate
+  no command records; a wait for the founder, the heavy lock or another task never counts.
 - **One planning review.** The plan is reviewed once, with `design.md` when it exists.
 - **Reviewer scope.** A defect only an operator forging, racing or corrupting test fixtures, evidence
   tooling or the chief's local records can trigger is never blocking.

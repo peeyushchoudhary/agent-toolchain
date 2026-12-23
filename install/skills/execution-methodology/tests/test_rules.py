@@ -265,6 +265,9 @@ class FilesAndNames(unittest.TestCase):
         for figure in ("104 of 238 h", "| 112 |", "| 37 |", "| 10 |", "15.3 h", "33 h", "No improvement is claimed"):
             with self.subTest(figure=figure):
                 self.assertIn(figure, section)
+        chose = flat(REPO / "docs" / "decisions" / "decisions.md").split("## D48 —", 1)[1]
+        self.assertIn("after 8 active hours", chose)  # builder, gate and repair time; a wait never counts
+        self.assertNotIn("after its first dispatch", chose)
         weekly = flat(REPO / "docs" / "runbooks" / "factory.md").split("## Weekly improvement", 1)[1]
         for words in ("hours with nothing running", "chief stops by reason"):
             with self.subTest(required=words):
