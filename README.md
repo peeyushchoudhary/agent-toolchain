@@ -51,17 +51,15 @@ This repository uses Agentic Factory to run [project goals](docs/goals/) locally
 The `execution-methodology` skill ships for **Claude Code** and **Codex**.
 No hosted CI or background scheduler is required.
 
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset=".github/images/shared-checks.svg">
-  <img src=".github/images/shared-checks.gif" alt="A runs a heavy check. B defers, runs focused tests in parallel, then retries its heavy check after A finishes.">
-</picture>
+<img src=".github/images/shared-checks.svg" alt="A runs a heavy check. B waits for the slot, runs focused tests meanwhile, then its heavy check runs after A finishes.">
 
-[Static timeline](.github/images/shared-checks.svg) · [Animated example](.github/images/shared-checks.gif) · [Set up the shared lock](docs/runbooks/factory.md#coordination-under-load)
+[Set up the shared lock](docs/runbooks/factory.md#coordination-under-load)
 
-On systems with POSIX `flock`, give participating `gate.py` runs the same `--heavy-lock FILE`.
-Use an absolute path in a private directory outside all checkouts and Git metadata.
-`gate: DEFERRED` (exit 3) means the check never ran. **Retry it when the slot opens.**
-The animation shows the direct workflow with illustrative timing.
+On systems with POSIX `flock`, give participating `gate.py` runs expected to exceed two minutes
+the same `--heavy-lock FILE`. Use an absolute path in a private directory outside all checkouts
+and Git metadata. A busy slot prints `gate: waiting for the heavy slot`; **the check waits, then
+runs**. Run it in the background where the harness limits command time, and inspect a holder that
+seems stuck. The timeline's timing is illustrative.
 
 For opt-in queueing, share one local heavy slot across projects and bind a check to a clean Git
 tree. Submit once through a local session, then reconnect to retrieve its result. Use the private

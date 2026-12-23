@@ -23,7 +23,7 @@ T1 to T3 port reviewed work from the local branch `s14-review-first`; read a sou
 what the task names. Nothing about a `fix` review stage, a late failure or reviewing before the full gate may come across, and new text says
 S-15, not S-14.
 
-### [ ] T1 — Wait for the heavy slot instead of deferring
+### [x] T1 — Wait for the heavy slot instead of deferring
 writes: install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/test_rules.py, install/skills/execution-methodology/references/factory.md, install/tests/test_jobs.py, docs/runbooks/factory.md, docs/architecture/methodology.md, docs/product/features/portfolio.md, README.md, .github/images/shared-checks.svg, .github/images/shared-checks.gif
 tests-may-change: install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/test_rules.py, install/tests/test_jobs.py
 reads: docs/goals/S-15/spec.md, docs/goals/S-15/design.md#interfaces, install/skills/execution-methodology/scripts/gate.py, install/skills/execution-methodology/tests/test_gate.py, install/skills/execution-methodology/tests/e2e_run.sh, install/skills/execution-methodology/tests/fixtures/goal_fixture.py, docs/runbooks/factory.md#coordination-under-load, docs/architecture/methodology.md#shape, README.md#current-state
@@ -125,5 +125,6 @@ sections carry their date and figures, and the runbook names what to compare. Cl
 - 2026-12-23 plan review: R1 moves the factory reference's corrections to T2, where the queue text makes room. R2 and R3 name the scout's
   exact expectations and guide cell. R4 carries the close-receipt test, R5 the architecture page's builder cap, R6 drops deleted files
   from `reads:` (default).
+- 2026-12-23 T1: the two rules on cleared environments and killed gates are in the runbook now and join the factory reference in T2 (default).
 
 ## Parked

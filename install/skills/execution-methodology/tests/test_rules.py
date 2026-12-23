@@ -110,7 +110,7 @@ class FilesAndNames(unittest.TestCase):
         self.assertIn(FACTORY.resolve(), {resolved for _label, resolved in named_paths(ENTRY)})
         self.assertIn("docs/goals/<id>/plan.md", frontmatter(ENTRY)["description"])
         text = flat(FACTORY)
-        for words in ("portfolio", "--heavy-lock", "gate: DEFERRED", "exit 3", "launch",
+        for words in ("portfolio", "--heavy-lock", "gate: waiting for the heavy slot", "two minutes", "launch",
                       "authorized", "false", "founder", "full_gate", "e2e", "review", "DONE"):
             with self.subTest(required=words):
                 self.assertIn(words, text)
@@ -129,13 +129,21 @@ class FilesAndNames(unittest.TestCase):
         self.assertEqual(record["mode"], "first")
         for words in ("shared", "per checkout", "unknown", "duration_s", "partial adoption",
                       "keep", "adjust", "revert", "authorized", "false", "founder", "hypothetical",
-                      "--guard", "Exit 1", "Exit 2", "Exit 3", "surviving children"):
+                      "--guard", "Exit 1", "Exit 2", "waiting for the heavy slot", "seems stuck"):
             with self.subTest(required=words):
                 self.assertIn(words, " ".join(text.split()))
         for path in (ENTRY, CLOSE, PLANNING, REPO / "README.md", REPO / "AGENTS.md",
                      REPO / "docs" / "architecture" / "methodology.md", REPO / "docs" / "runbooks" / "codex.md"):
             with self.subTest(authority=path.name):
                 self.assertIn("explicit founder authorization", flat(path))
+
+    def test_surviving_children_are_checked_after_abnormal_exit(self):
+        # S-15: every page on the heavy lock keeps the surviving-child check before heavy work reruns.
+        for path in (REPO / "docs" / "runbooks" / "factory.md", REPO / "docs" / "architecture" / "methodology.md",
+                     REPO / "docs" / "product" / "features" / "portfolio.md"):
+            with self.subTest(file=path.relative_to(REPO).as_posix()):
+                self.assertIn("Check a holder's surviving children after an abnormal exit before rerunning heavy work",
+                              flat(path))
 
     def test_session_factory_operating_contract(self):
         runbook = REPO / "docs" / "runbooks" / "factory.md"

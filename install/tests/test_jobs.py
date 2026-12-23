@@ -190,8 +190,6 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(conflict.returncode, 2, conflict.stdout + conflict.stderr)
         self.assertEqual(self.status(self.side, "normal")["state"], "missing")
         self.assertEqual(self.first.gate("check", "--cmd", EMIT).returncode, 0)
-        self.assertEqual(self.first.gate("check", "--cmd", EMIT, "--heavy-lock",
-                                         str(self.state / "heavy.lock")).returncode, 3)
         lock_inode = (self.state / "heavy.lock").stat().st_ino
 
         self.release("legacy")

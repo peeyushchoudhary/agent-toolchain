@@ -12,10 +12,10 @@ Finish release blockers, integrate returned work, then select ready tasks.
 
 ## Share expensive checks
 
-For direct heavy `gate.py check`, `baseline` or `receipt`, share one stable `--heavy-lock FILE`
-as an absolute regular file outside checkouts and Git metadata. `gate: DEFERRED` (exit 3) runs
-no check. Do ordinary work and retry when free. Check surviving children after abnormal
-exit. Never tick deferred work.
+Give a `gate.py check`, `baseline` or `receipt` expected to exceed two minutes one shared
+`--heavy-lock FILE` outside checkouts and Git metadata. A busy slot prints `gate: waiting for
+the heavy slot` and waits; run it in the background where the harness limits command time.
+Nested heavy checks exit 2. Inspect a holder that seems stuck.
 
 Bind `session.py` to one trusted command, clean checkout and tree, goal, session and job in
 a shared private mode 0700 state directory. Release outranks normal, then sample, on `heavy.lock`.

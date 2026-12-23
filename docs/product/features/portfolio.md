@@ -27,13 +27,15 @@ Dirty local plans are outside the committed view. The chief rechecks dispatch st
 and overlapping writes. Selection and scheduling remain manual. Finish release blockers and
 integrate returned changes before adding work.
 
-For participating heavy checks use one `--heavy-lock FILE` with `gate.py check`, `baseline`
-or `receipt`. The stable absolute regular file belongs in a trusted private directory outside
-checkouts. Busy admission prints `gate: DEFERRED` and exits 3 before running or changing evidence.
-File/platform errors exit 2. Without the option gate behavior is unchanged. Ordinary checks
-continue during contention. This cooperative lock covers participating gate invocations only.
-Retry after the holder finishes, checking surviving children after an abnormal exit. Never tick
-deferred work or discard required checks.
+For participating heavy checks, those expected to exceed two minutes, use one `--heavy-lock FILE`
+with `gate.py check`, `baseline` or `receipt`. The stable absolute regular file belongs in a
+trusted private directory outside checkouts. A busy slot prints `gate: waiting for the heavy slot`,
+waits without reading or changing evidence, runs once admitted and records its wait. Run it in the
+background where the harness limits command time. File/platform errors and a heavy check started
+inside another exit 2. Without the option gate behavior is unchanged. Ordinary checks continue
+during contention. This cooperative lock covers participating gate invocations only. Inspect a
+holder that seems stuck. Check a holder's surviving children after an abnormal exit before rerunning
+heavy work. Never discard required checks.
 
 Opt-in `jobs.py` workers and the local `session.py` adapter share the same `heavy.lock`. At each
 job boundary release outranks normal, then sample. Within a priority class the least recently

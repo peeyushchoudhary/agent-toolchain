@@ -28,12 +28,15 @@ Approval is valid only at HEAD or an ancestor. Milestone tags must resolve to co
 Input slots identify repositories without exposing paths. No sibling discovery, project commands
 or network reads run. Selection remains manual. Recheck local changes and write overlap before dispatch.
 
-Heavy `gate.py check|baseline|receipt` invocations may share `--heavy-lock FILE`, one stable
-absolute regular file in a trusted private directory outside checkouts and Git metadata.
-Nonblocking POSIX flock covers execution and evidence updates. Never unlink the file.
-Busy admission prints `gate: DEFERRED` and exits 3 before work or evidence changes.
-Retry after the holder finishes, checking surviving children after abnormal exit. Ordinary checks
-remain available. Required samples, retries, full gates and receipts retain their rules.
+Heavy `gate.py check|baseline|receipt` invocations, those expected to exceed two minutes, may
+share `--heavy-lock FILE`, one stable absolute regular file in a trusted private directory outside
+checkouts and Git metadata. POSIX flock covers execution and evidence updates. Never unlink the file.
+A busy slot prints `gate: waiting for the heavy slot` and waits; nothing is read or written before
+admission, and an admitted run under a goal records one `wait` row with `wait_s`. The holder sets
+`AGENTIC_FACTORY_HEAVY=1` for its children, so a heavy check started inside another exits 2 at once.
+Where the harness limits command time, run a locked check in the background; inspect a holder that
+seems stuck. Check a holder's surviving children after an abnormal exit before rerunning heavy work.
+Ordinary checks remain available. Required samples, retries, full gates and receipts retain their rules.
 
 `jobs.py` adds opt-in admission to the same single slot. A short scheduling lock protects the
 private ledger. At job boundaries release outranks normal and sample. Within a class the

@@ -149,16 +149,29 @@ python3 "$factory_scripts/gate.py" receipt --goal G-1 --name full_gate \
 ```
 
 Run these from the selected checkout, replacing angle-bracket commands with its actual gates.
-Use the same option on heavy `baseline` and `receipt --name e2e` runs, or on `--modules all`
-in place of `--cmd` for a module full gate. Ordinary focused checks omit the option.
+Take the lock only for a check expected to exceed two minutes: heavy `baseline`, `receipt --name e2e`
+and full-gate runs, or `--modules all` in place of `--cmd` for a module full gate. Ordinary focused
+checks omit the option.
+
+When the slot is busy the gate prints `gate: waiting for the heavy slot` once on stderr, waits,
+then runs once admitted. It reads and writes nothing while it waits, so the tree that runs is the
+tree after the wait, and an interrupted wait leaves no evidence. Once admitted, a run under a goal
+appends one `wait` row with `wait_s` to `.runs/<id>/checks.jsonl`; without the option there is
+none. Where the harness limits command time, run a locked check in the background and continue
+ordinary work. The operating system picks the next waiter; there is no order guarantee.
 
 Exit 0 reports success under the existing gate rules. Exit 1 reports a failed check or evidence
-refusal. Exit 2 reports usage, file or platform errors. Exit 3 prints `gate: DEFERRED` before
-children, receipts or retries change. Never tick deferred work. Continue ordinary work and retry
-the required gate after the holder finishes, giving a waiting release priority over a sample.
-Avoid busy polling. Keep required full samples, retries, E2E, migration proofs and review.
-The lock coordinates participating processes only. After abnormal exit inspect surviving children
-before retrying. Never unlink or replace the lock file while it is in use.
+refusal. Exit 2 reports usage, file or platform errors, and a heavy check started inside another:
+the holder sets `AGENTIC_FACTORY_HEAVY=1` for its children, so drop the option in commands a heavy
+check runs. Never clear `AGENTIC_FACTORY_HEAVY` inside a check: a command that clears its
+environment, as `env -i` does, hides the marker, so a heavy check nested that way waits for its own
+parent until someone interrupts it. Stop a gate together with its command: the slot belongs to the
+gate process, so killing the gate alone frees the slot and admits a waiter while the killed gate's
+command may still run, and the two heavy checks overlap.
+Keep required full samples, retries, E2E, migration proofs and review.
+The lock coordinates participating processes only. If a holder seems stuck, inspect it and its
+children before stopping anything. Check a holder's surviving children after an abnormal exit before rerunning heavy work.
+Never unlink or replace the lock file while it is in use.
 
 ### Session-bound checks
 

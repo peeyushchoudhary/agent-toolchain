@@ -42,6 +42,7 @@ tmp="$(mktemp -d)" || exit 2
 tmp="$(cd "$tmp" && pwd -P)"
 [ -n "${E2E_KEEP:-}" ] || trap 'rm -rf "$tmp"' EXIT
 export PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_NOSYSTEM=1
+unset AGENTIC_FACTORY_HEAVY   # a chief may run this under its heavy lock; the rehearsal's own locks are not nested
 errors=0
 line() { printf 'e2e_run: %-26s %s\n' "$1" "$2"; }
 ok()   { line "$1" "ok${2:+ ($2)}"; }
@@ -356,7 +357,7 @@ PY
 # ── Factory workflows through each installed copy, on the completed disposable candidate ────
 test_factory_round_trip() {  # test_factory_round_trip HARNESS SCRIPTS REPO
   python3 - "$1" "$2" "$3" <<'PYFACTORY'
-import json, pathlib, shlex, subprocess, sys, time
+import json, pathlib, select, shlex, subprocess, sys, time
 
 harness, scripts, location = sys.argv[1:]
 scripts, repo = pathlib.Path(scripts), pathlib.Path(location)
@@ -415,6 +416,7 @@ admission = ["python3", str(scripts / "gate.py"), "check", "--goal", "E-1"]
 locked = ["--heavy-lock", str(lock)]
 with subprocess.Popen([*admission, "--cmd", holder, *locked], cwd=other,
                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+    contender = None
     try:
         end = time.monotonic() + 10
         while not ready.exists() and proc.poll() is None and time.monotonic() < end:
@@ -424,24 +426,34 @@ with subprocess.Popen([*admission, "--cmd", holder, *locked], cwd=other,
         marker = repo / ".runs/contender-ran"
         command = shlex.join([sys.executable, "-c", "import pathlib; pathlib.Path('.runs/contender-ran').touch()"])
         command += " && " + suite
-        deferred = run([*admission, "--cmd", command, *locked], code=3)
-        require(deferred == "gate: DEFERRED\n" and not marker.exists(), "busy gate executed the contender")
+        contender = subprocess.Popen([*admission, "--cmd", command, *locked], cwd=repo,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        waiting = select.select([contender.stderr], [], [], 10)[0] and contender.stderr.readline()
+        require(waiting == "gate: waiting for the heavy slot\n" and not marker.exists(),
+                "busy gate did not wait for the slot")
         require({p: p.read_bytes() for p in (repo / ".runs").rglob("*") if p.is_file()} == evidence,
-                "deferred gate changed evidence")
+                "waiting gate changed evidence")
         ordinary = run([*admission, "--cmd", suite])
         require("gate: PASS" in ordinary and ordinary.splitlines()[-1].startswith("budget:"),
                 "ordinary check did not proceed during contention")
-        require(proc.poll() is None, "holder ended before ordinary check")
+        require(proc.poll() is None and contender.poll() is None, "holder or contender ended before ordinary check")
     finally:
         release.write_text("release")
         out, err = proc.communicate(timeout=30)
+        if contender is not None:
+            waited, _ = contender.communicate(timeout=30)
     require(proc.returncode == 0 and "gate: PASS" in out and out.splitlines()[-1].startswith("budget:"),
             f"holder failed: {out}{err}")
-admitted = run([*admission, "--cmd", command, *locked])
-require(marker.exists() and "gate: PASS" in admitted and admitted.splitlines()[-1].startswith("budget:"),
-        "released gate did not admit the contender")
+require(contender.returncode == 0 and marker.exists() and "gate: PASS" in waited
+        and waited.splitlines()[-1].startswith("budget:"), "released slot did not run the waiting contender")
+admitted = run([*admission, "--cmd", suite, *locked])
+require("gate: PASS" in admitted and "waiting" not in admitted, "free slot did not admit at once")
+waits = [row for row in map(json.loads, (repo / ".runs/E-1/checks.jsonl").read_text().splitlines())
+         if row["label"] == "wait"]
+require([(w["command"], w["tree"], w["verdict"], w["wait_s"] > 0) for w in waits]
+        == [(command, tree, "ADMITTED", True), (suite, tree, "ADMITTED", False)], "waits were not recorded")
 require(lock.is_file() and lock.stat().st_mode & 0o777 == 0o600, "private stable lock missing")
-label("admission", "installed holder, deferred contender without evidence, ordinary check, released slot")
+label("admission", "installed holder, contender waits without evidence, ordinary check, runs and records its wait")
 
 incomplete = json.loads(goal("launch", code=1))
 require(incomplete == {"goal": "E-1", "milestone": "M1", "head": head, "tree": tree,

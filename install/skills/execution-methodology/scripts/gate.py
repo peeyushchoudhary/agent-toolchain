@@ -13,13 +13,17 @@ tree rewrites a PASS receipt for (HEAD's tree, command) as FAIL, keeping the old
 `superseded`. `receipt` needs a clean committed tree and binds its result to (tree, exact command);
 it never deletes a receipt: replacing one carries its failures, or its reasons when it named no test,
 in `rerun_of`, and counts the replacements in `reruns`. Exit codes: 0 PASS, 1 FAIL or refused,
-2 usage/internal, 3 deferred by a busy --heavy-lock.
+2 usage/internal.
 
-`--heavy-lock FILE` optionally admits check, baseline or receipt under a POSIX nonblocking exclusive
-flock for the whole invocation, including modules and recovery. FILE must be absolute, regular and
-outside checkouts in a trusted private directory. It is opened or created with mode 0600 without
-truncation or following a final symlink, and never unlinked. A busy slot prints `gate: DEFERRED`
-without reading or changing run evidence. Omitting the option keeps ordinary checks independent.
+`--heavy-lock FILE` optionally admits check, baseline or receipt under a POSIX exclusive flock for
+the whole invocation, including modules and recovery. FILE must be absolute, regular and outside
+checkouts in a trusted private directory. It is opened or created with mode 0600 without truncation
+or following a final symlink, and never unlinked. A busy slot prints `gate: waiting for the heavy
+slot` once on stderr and waits; nothing is read or written before admission, so the tree that runs
+is the tree after the wait. The holder sets AGENTIC_FACTORY_HEAVY=1 for its children, and a
+--heavy-lock call that sees it exits 2 before touching any lock. Once admitted, a run under a goal
+appends one `wait` row (verdict ADMITTED, `wait_s`, 0 when the slot was free) to the checks record.
+Omitting the option keeps ordinary checks independent and records no wait.
 
 `--modules` runs each named module of docs/goals/modules.json in map order, each through the same rules
 (`count` from the map). Its receipts are keyed by "module:<name>\n" + test; `receipt --modules` keeps a
@@ -789,6 +793,20 @@ def cmd_baseline(args, root):
     return 0
 
 
+HEAVY = "AGENTIC_FACTORY_HEAVY"
+
+
+def record_wait(root, args, waited):
+    """An admitted heavy run's wait, as its own row: a run that keeps every module receipt still reports it."""
+    goal = args.goal or active_goal(root, args.runs)
+    if not goal:
+        return
+    tree = git(root, "rev-parse", "-q", "--verify", "HEAD^{tree}", check=False)
+    modules = getattr(args, "modules", None)
+    record(root, goal, "wait", args.cmd, tree, 0.0, "ADMITTED", args.runs,
+           {"wait_s": waited, **({"modules": modules} if modules is not None else {})})
+
+
 def main(argv=None, *, integrity=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="action", required=True)
@@ -826,7 +844,11 @@ def main(argv=None, *, integrity=None):
         return 2
     try:
         with contextlib.ExitStack() as stack:
+            waited = None
             if getattr(args, "heavy_lock", None) is not None:
+                if HEAVY in os.environ:
+                    raise RuntimeError(f"--heavy-lock refused: {HEAVY} is set, so this runs inside a heavy "
+                                       "check; drop the option inside a heavy check")
                 try:
                     import fcntl
                 except ImportError:
@@ -842,12 +864,19 @@ def main(argv=None, *, integrity=None):
                 stack.callback(os.close, fd)
                 if not stat.S_ISREG(os.fstat(fd).st_mode):
                     raise RuntimeError("--heavy-lock must be a regular file")
+                asked = time.monotonic()
                 try:
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    waited = 0
                 except BlockingIOError:
-                    print("gate: DEFERRED")
-                    return 3
+                    print("gate: waiting for the heavy slot", file=sys.stderr, flush=True)
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    waited = round(time.monotonic() - asked, 2)
+                os.environ[HEAVY] = "1"  # refused above, so popping restores the caller's environment
+                stack.callback(os.environ.pop, HEAVY, None)
             root = repo_root()
+            if waited is not None:
+                record_wait(root, args, waited)
             return {"check": cmd_check, "receipt": cmd_receipt, "baseline": cmd_baseline,
                     "coverage": cmd_coverage}[args.action](args, root)
     except (RuntimeError, OSError, ET.ParseError) as exc:
