@@ -29,9 +29,11 @@ and every phrase a test asserts.
    to README.md or Markdown under docs/, outside docs/goals/, is no goal: docs.py lint, docs.py links, the guard, and a PR on the founder's
    word. A goal of at most two tasks with touches: [none], no design.md and an approved commit adding only its own pages takes the
    two-line spec and no plan review.` (code spans as in the file's style).
-4. **Stuck task (AC4).** `SKILL.md` loop step 5: after `(one builder dispatch or chief repair each)` add `, 8 hours after its
-   first dispatch without it, checked while waiting too,`. The step ends with: `A message ending a turn states each open task's rounds
-   and hours.` A founder's word to continue a parked task is the founder decision the step asks for.
+4. **Stuck task (AC4).** `SKILL.md` loop step 5: after `(one builder dispatch or chief repair each)` add `, 8 active hours
+   without it (builder, gate, repair time; never waits), checked mid-build too,`. The step ends with: `A message ending a turn states
+   each open task's rounds and active hours.` Active hours are the chief's own count from builder returns and `gate.py check`
+   durations; no command records them, so the figure is an estimate. Time waiting for the founder, the heavy lock or another task
+   does not count. A founder's word to continue a parked task is the founder decision the step asks for.
 5. **One planning review (AC5).** `SKILL.md` Review: the `design` bullet goes; the `plan` bullet becomes `**plan**, with design.md when
    it exists (references/design.md), before the approval tag; resolve findings there; none for a small goal (references/planning.md)`.
    `planning.md` step 7: `The other vendor reviews the plan, with the design, once; resolve findings there.` `references/design.md`,
@@ -61,6 +63,8 @@ today. The merge is bound to the commit `done` passed by `gh`'s own option.
 - A lane with no merge review for small code goals: merge review is the safeguard with a record of real catches.
 - Letting the standing authorization cover documentation-only PRs: they have no DONE to bind it to.
 - Batching small follow-ups into the next goal by rule: no boundary says what is small enough.
+- Counting clock hours from a task's first dispatch, as first approved by mistake: a task started in the evening or queued behind
+  another project's gate would park with little work done. The founder chose active hours; the measured ceiling was 6.2.
 - Raising a word ceiling: instruction load is not what the measurements show as waste.
 - Building the next goal during the previous full gate: it stacks goals, and stacked goals each paid a full close.
 - Starting the next goal from the updated main: an approved goal lives on the branch its approval tag is on.

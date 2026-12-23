@@ -12,8 +12,8 @@ protected: [install/global.md, install/verify.sh, install/install.sh, install/sk
 ## Outcome
 
 A chief merges a finished goal where the founder's standing authorization line allows it, bound to the commit `done` passed (AC1), and
-resumes the next approved goal (AC2). Documentation-only changes need no goal and small goals need no plan review (AC3). A task parks 8
-hours after its first dispatch without a commit (AC4). The design is reviewed with the plan, once (AC5). Reviewers do not block on
+resumes the next approved goal (AC2). Documentation-only changes need no goal and small goals need no plan review (AC3). A task parks after 8
+active hours without a commit (AC4). The design is reviewed with the plan, once (AC5). Reviewers do not block on
 defects only a dishonest operator can trigger (AC6). `needs:` marks real dependencies only (AC7), and migration proofs are called only
 when declared (AC8). By the [design](design.md); see [spec](spec.md). No lock, gate order, fix review rule or installed copy changes.
 
@@ -44,8 +44,9 @@ Tests, in `test_rules.py` class `Close` unless said, each seen failing first:
 - `test_the_chief_resumes_the_next_approved_goal`: `SKILL.md` Resuming holds `After a goal's last milestone closes`, `resume the next
   goal holding an approval tag and an open milestone`, `on its own branch` and `with none, report and stop`; `chief places it only when
   told` is still in the file.
-- Class `Loop`, `test_a_task_parks_eight_hours_after_its_first_dispatch`: loop step 5 holds `8 hours after its first dispatch without
-  it, checked while waiting too` and `states each open task's rounds and hours`; the phrases its S-15 test asserts stay.
+- Class `Loop`, `test_a_task_parks_after_eight_active_hours`: loop step 5 holds `8 active hours without it (builder, gate, repair
+  time; never waits), checked mid-build too` and `states each open task's rounds and active hours`, and no `first dispatch`; the
+  phrases its S-15 test asserts stay.
 - `test_proofs_are_called_only_when_declared`: `close.md` holds `where the goal declares test migrations`.
 - `test_the_design_is_reviewed_with_the_plan`: `SKILL.md` Review has no line starting `- **design**` and its `plan` bullet holds
   `with design.md when it exists` (code span as written) and `none for a small goal`.
@@ -113,6 +114,9 @@ founder approval`.
 - 2026-12-23 T3: last-verified dates left as the S-16 commits left them; the architecture summary reworded to stay within 120 words (default).
 - 2026-12-23 merge review: PASS with R1 to R4, all non-blocking. R1 and R3 fixed in their own commits; R2 and R4 parked (default).
 - 2026-12-23 full gate: FAIL on one test, `test_close_handles_reapproval_after_published_approval`: the chief's R3 fix had shortened a phrase that test asserts and was committed without rerunning the rules tests. The phrase is restored; the fix is reviewed again before the gate (default).
+- 2026-12-23 re-approval: the founder approved 8 active hours; the first approved pages said 8 hours from first dispatch, which is
+  clock time and would park a task that only waited. AC4, design Interface 4, the Outcome and T1's test now say active hours, counted
+  by the chief as an estimate. T1's and T3's wording is amended after the tag; T3's D48 says the same.
 
 ## Parked
 - Merge review R2: `close.md` no longer says to keep old reviews; `goal.py review` never overwrites one. Restore the sentence when the file has room.

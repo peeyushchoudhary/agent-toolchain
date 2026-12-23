@@ -16,8 +16,8 @@ pay less process.
 - AC3 WHEN a change touches only `README.md` or Markdown under `docs/` outside `docs/goals/` THE SYSTEM SHALL need no goal. WHEN a
   goal has at most two tasks, `touches: [none]`, no `design.md` and an approved commit adding only its own pages THE SYSTEM SHALL need
   the two-line spec and no plan review; merge review, full gate and `goal.py done` stay.
-- AC4 WHEN a task has gone 8 hours from its first dispatch without its `[Tn]` commit THE SYSTEM SHALL direct the chief to park it, while waiting too,
-  and every message ending a turn SHALL state each open task's rounds and hours.
+- AC4 WHEN a task has had 8 active hours (builder, gate, repair time; never waits) without its `[Tn]` commit THE SYSTEM SHALL direct
+  the chief to park it, mid-build too, and every message ending a turn SHALL state each open task's rounds and active hours.
 - AC5 WHEN `design.md` exists THE SYSTEM SHALL review it with the plan, in one review.
 - AC6 WHEN a defect needs the operator to forge, race or corrupt test fixtures, evidence tooling or the chief's local records THE
   reviewer SHALL report it as non-blocking.
