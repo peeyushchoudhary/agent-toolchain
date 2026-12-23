@@ -167,6 +167,7 @@ class FilesAndNames(unittest.TestCase):
             for words in required:
                 with self.subTest(file=path, required=words):
                     self.assertIn(words, text)
+        self.assertNotIn("session checks", flat(REPO / "docs" / "architecture" / "methodology.md"))
         # The job queue and session tool are gone (S-15); only install.sh's list names them, to remove them.
         removed = re.compile(r"(?<![\w-])(?:jobs|session)\.py\b")
         listed = 'RETIRED_SCRIPTS="scripts/jobs.py scripts/session.py"'
